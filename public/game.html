@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <link rel="preload" href="/fonts/prompt-thai-800-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/prompt-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/fonts/fonts.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Obs Quiz</title>
+<style>
+  :root {
+    --purple: #6c3fdc; --purple2: #8e5cff; --yellow: #ffe98f; --orange: #f59a0c; --ink: #2a2442; --bg1: #1d1250; --bg2: #09081c;
+    font-family: 'Prompt', Tahoma, 'Segoe UI', sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; color: #fff; background: radial-gradient(1200px 900px at 50% 40%, var(--bg1), var(--bg2)); }
+
+  .stage { position: fixed; inset: 0; display: grid; grid-template-columns: 1fr var(--tw, clamp(190px, 22vw, 380px)); gap: 1.6vw; padding: 2.6vh 2vw; }
+  .left { display: flex; flex-direction: column; gap: 1.8vh; min-width: 0; min-height: 0; }
+
+  .bar { display: flex; align-items: center; justify-content: center; gap: 1em; background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .14);
+         border-radius: 18px; padding: .7vh .6vw; font-size: clamp(1.1rem, 3.2vh, 2.2rem); font-weight: 800; }
+  .mode { display: flex; flex: 1; align-items: center; justify-content: center; gap: .6em; background: linear-gradient(135deg, var(--purple2), var(--purple)); border-radius: 14px; padding: .2em 1em; font-size: .9em; font-weight: 900;
+          box-shadow: 0 4px 0 #3d1f94; white-space: nowrap; min-width: 0; }
+  .mode small { font-size: .62em; font-weight: 700; color: #e2d8ff; letter-spacing: .08em; }
+  .mode.pop { animation: modepop .5s cubic-bezier(.2, 1.4, .4, 1); }
+  .mode:empty { display: none; }
+  @keyframes modepop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+  .imgbox { position: relative; flex: 1; min-height: 0; border-radius: 26px; overflow: hidden; background: rgba(0, 0, 0, .3); box-shadow: 0 20px 60px rgba(0, 0, 0, .45); }
+  .imgbox img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; }
+  .imgbox img.in { animation: reveal .7s cubic-bezier(.2, .9, .3, 1) both; }
+  .imgbox .broken { position: absolute; inset: 0; display: none; place-items: center; font-size: 3vh; color: #8f8bb4; }
+  .imgbox.loading .broken { display: grid; }
+  @keyframes reveal { from { opacity: 0; transform: scale(1.12); filter: blur(10px); } to { opacity: 1; transform: none; filter: none; } }
+  .pill { position: absolute; left: 50%; bottom: 3vh; transform: translateX(-50%); padding: .35em 1.4em; border-radius: 99px; font-weight: 900; font-size: clamp(1rem, 3.4vh, 2.4rem);
+          background: rgba(10, 8, 30, .78); backdrop-filter: blur(8px); border: 1px solid rgba(255, 255, 255, .2); white-space: nowrap; transition: .25s; }
+  .pill.open { color: var(--yellow); animation: beat 1.4s ease-in-out infinite; }
+  .pill.ans { background: var(--orange); color: #2a1700; border-color: transparent; }
+  .pill.exp { background: #6b2233; }
+  @keyframes beat { 50% { transform: translateX(-50%) scale(1.06); } }
+
+  .teams { display: flex; flex-direction: row; gap: .9vw; min-height: 0; min-width: 0; overflow: hidden; }
+  .tspacer { flex: 1 1 0; min-height: 2.3em; max-height: 11vh; visibility: hidden; }
+  .tcol { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: .9vh; }
+  .team { position: relative; flex: 1 1 0; min-height: 2.3em; max-height: 11vh; display: flex; align-items: center; justify-content: center; flex-direction: column;
+          background: var(--yellow); color: var(--ink); border-radius: 16px; font-weight: 900; font-size: var(--rfs, 2.8vh); overflow: hidden;
+          box-shadow: 0 5px 0 rgba(0, 0, 0, .28); transition: flex .35s, background .25s; user-select: none; }
+  .team .nm { position: relative; z-index: 2; line-height: 1.1; max-width: 100%; padding: 0 .3em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .team .num { display: none; position: relative; z-index: 2; font-size: 2.4em; line-height: 1; font-variant-numeric: tabular-nums; }
+  .team.active { flex: 3.2 1 0; max-height: 26vh; background: var(--orange); color: #2a1700; animation: glow 1s ease-in-out infinite alternate; }
+  .team.active .num { display: block; }
+  .team.exp .num { animation: blink .6s step-end infinite; }
+  .team .cd { position: absolute; z-index: 1; right: 0; top: 0; bottom: 0; width: 0; background: #7b8190; display: none; align-items: center; justify-content: flex-end; padding-right: .5em; color: #fff; }
+  .team.off { opacity: .5; }
+  .team.off::after { content: '📵'; position: absolute; left: .35em; top: 50%; transform: translateY(-50%); z-index: 3; font-size: .85em; }
+  .team.cool { color: #3b3d48; }
+  .team.cool .cd { display: flex; width: calc(var(--p, 0) * 100%); min-width: 2.2em; }
+  .team .cd b { font-size: .9em; font-variant-numeric: tabular-nums; }
+  @keyframes glow { to { box-shadow: 0 5px 0 rgba(0, 0, 0, .28), 0 0 34px 6px rgba(245, 154, 12, .75); } }
+  @keyframes blink { 50% { opacity: .25; } }
+
+  .count321 { position: fixed; inset: 0; z-index: 20; display: none; place-items: center; text-align: center; background: radial-gradient(900px 700px at 50% 45%, #2a1670, #07061a); }
+  .count321.show { display: grid; }
+  .count321 .cap { font-size: 4vh; color: #b9b3e6; letter-spacing: .3em; margin-bottom: 2vh; }
+  .count321 .n { font-size: 38vh; line-height: 1; font-weight: 900; background: linear-gradient(180deg, #fff 30%, var(--yellow)); -webkit-background-clip: text; background-clip: text; color: transparent;
+                 filter: drop-shadow(0 10px 50px rgba(142, 92, 255, .8)); animation: tick 1s cubic-bezier(.2, 1.2, .4, 1) both; }
+  .count321 .ring { position: absolute; width: 52vh; height: 52vh; border-radius: 50%; border: 1.2vh solid rgba(142, 92, 255, .6); animation: pulse 1s ease-out both; }
+  @keyframes tick { from { opacity: 0; transform: scale(2.2); } 25% { opacity: 1; } to { transform: scale(.95); } }
+  @keyframes pulse { from { opacity: 1; transform: scale(.5); } to { opacity: 0; transform: scale(1.4); } }
+
+  .flash { position: fixed; inset: 0; z-index: 15; display: none; place-items: center; text-align: center; background: rgba(8, 10, 30, .82); backdrop-filter: blur(4px); }
+  .flash.show { display: grid; }
+  .flash .box { padding: 6vh 6vw; border-radius: 32px; font-size: 7vh; font-weight: 900; background: #14803f; animation: pop .35s cubic-bezier(.2, 1.4, .4, 1) both; }
+  .flash.end .box { background: linear-gradient(135deg, var(--purple2), var(--purple)); }
+  .flash small { display: block; font-size: .45em; font-weight: 600; opacity: .92; margin-top: 1vh; }
+  .lb { position: fixed; inset: 0; z-index: 16; display: none; grid-template-rows: auto 1fr; gap: 1.4vh; padding: 3vh 2.4vw 2.4vh; overflow: hidden;
+        background: radial-gradient(1300px 900px at 50% 20%, #34208a, #120b3a 55%, #09081c); }
+  .lb.show { display: grid; animation: lbin .7s both; }
+  @keyframes lbin { from { opacity: 0; } }
+  .lb .head { text-align: center; }
+  .lb h1 { margin: 0; font-size: 7vh; line-height: 1.1; background: linear-gradient(180deg, #fff 20%, var(--yellow)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .lb .sub { color: #e2defa; font-size: 3.4vh; font-weight: 800; margin-top: .8vh; text-shadow: 0 2px 10px rgba(0, 0, 0, .6); }
+  .lb .body { display: grid; grid-template-columns: 1fr; gap: 2vw; min-height: 0; }
+  .lb.has-rest .body { grid-template-columns: minmax(0, 1fr) var(--rw, clamp(240px, 32vw, 560px)); }
+  .podium { display: flex; align-items: stretch; justify-content: center; gap: 1.4vw; min-height: 0; padding-bottom: 1vh; }
+  .grp { flex: 1 1 0; max-width: var(--mw, 26vw); min-width: 0;   display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
+  .grp .who { flex: none; text-align: center; width: 100%; padding: 0 .4em; margin-bottom: 1.8vh; opacity: 0; animation: whoin .6s cubic-bezier(.2, 1.4, .4, 1) both; animation-delay: calc(var(--d) + .55s); }
+  @keyframes whoin { from { opacity: 0; transform: translateY(3vh) scale(.7); } to { opacity: 1; } }
+  .grp .medal { width: 9vh; height: 9vh; margin: 0 auto 1vh; border-radius: 50%; display: grid; place-items: center; font-size: 5vh; line-height: 1; color: rgba(0, 0, 0, .42);
+                border: .7vh solid rgba(255, 255, 255, .55); box-shadow: 0 .6vh 1.6vh rgba(0, 0, 0, .45), inset 0 0 1.4vh rgba(255, 255, 255, .5); }
+  .grp.r1 .medal { background: radial-gradient(circle at 35% 30%, #fff3b0, #ffd23d 45%, #d99a00); }
+  .grp.r2 .medal { background: radial-gradient(circle at 35% 30%, #ffffff, #d5dcec 45%, #8c98b8); }
+  .grp.r3 .medal { background: radial-gradient(circle at 35% 30%, #ffd9b8, #d98a4a 45%, #9a5420); }
+  .grp .nms { display: flex; flex-wrap: wrap; justify-content: center; column-gap: .7em; font-size: 4.4vh; font-weight: 900; color: var(--yellow); line-height: 1.2; }
+  .grp .nms span { white-space: nowrap; }
+  .grp .sc { font-size: 3.2vh; font-weight: 800; white-space: nowrap; }
+  .grp .sc b { font-size: 1.5em; }
+  .grp .col { width: 100%; border-radius: 22px 22px 0 0; display: grid; place-items: start center; padding-top: 1.2vh; font-size: 8vh; font-weight: 900; color: rgba(0, 0, 0, .32);
+              height: var(--h); animation: grow .9s cubic-bezier(.2, .9, .3, 1) both; animation-delay: var(--d); box-shadow: 0 -6px 30px rgba(255, 255, 255, .08) inset; }
+  @keyframes grow { from { height: 0; opacity: .3; } }
+  .grp.r1 { --h: 36vh; } .grp.r2 { --h: 27vh; } .grp.r3 { --h: 20vh; }
+  .grp.r1 .col { background: linear-gradient(180deg, #ffe27a, #f2a900); }
+  .grp.r2 .col { background: linear-gradient(180deg, #eef2fb, #9aa6c4); }
+  .grp.r3 .col { background: linear-gradient(180deg, #f0b27d, #b4672a); }
+  .grp.r1 .nms { font-size: 5.2vh; }
+  .restwrap { display: flex; flex-direction: row; min-height: 0; min-width: 0; }
+  .rcol { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: .8vh; }
+  .rrow.sp { visibility: hidden; animation: none; }
+  .rhead { flex: none; display: flex; align-items: center; gap: calc(var(--rfs, 2.8vh) * .5); padding: 0 calc(var(--rfs, 2.8vh) * .6 + 1px); font-size: calc(var(--rfs, 2.8vh) * .7); font-weight: 800; color: #cfcbf3; opacity: 0; animation: rin .5s ease both; }
+  .rhead .rk, .rrow .rk { flex: none; width: calc(var(--rfs, 2.8vh) * var(--rkw, 1.9)); box-sizing: border-box; text-align: center; padding-left: 0; padding-right: 0; }
+  .rhead .rn { flex: 1; min-width: 0; }
+  .rhead .rs, .rrow .rs { flex: none; width: calc(var(--rfs, 2.8vh) * var(--rsw, 1.9)); text-align: right; }
+  .rhead span { white-space: nowrap; }
+  .rest { display: flex; flex-direction: column; gap: .8vh; flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; padding-bottom: 1vh; }
+  .rest::-webkit-scrollbar { display: none; }
+  .rrow { flex: 1 1 0; min-height: 0; max-height: 12vh; display: flex; align-items: center; gap: .5em; padding: 0 .6em; border-radius: 14px; font-size: var(--rfs, 2.8vh); font-weight: 800;
+          background: rgba(255, 255, 255, .09); border: 1px solid rgba(255, 255, 255, .13); opacity: 0; animation: rin .5s cubic-bezier(.2, 1.2, .4, 1) both; animation-delay: var(--d); }
+  @keyframes rin { from { opacity: 0; transform: translateX(6vw); } to { opacity: 1; } }
+  .rrow .rk { background: var(--yellow); color: var(--ink); border-radius: 9px; min-width: 1.9em; text-align: center; padding: .05em .3em; font-weight: 900; }
+  .rrow .rn { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rrow .rs { color: var(--yellow); font-weight: 900; font-variant-numeric: tabular-nums; }
+  .lb .head, .lb .body { position: relative; z-index: 1; }
+  .confetti { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+  .confetti i { position: absolute; top: -3vh; width: var(--w); height: calc(var(--w) * 1.6); background: var(--c); opacity: .9; border-radius: 2px; animation: fall var(--t) linear var(--dl) infinite; }
+  @keyframes fall { to { transform: translateY(112vh) rotate(var(--rot)); } }
+  .flash .btn { margin-top: 3vh; font: inherit; font-size: 2.4vh; font-weight: 800; color: #fff; background: rgba(255, 255, 255, .2); border: 0; border-radius: 99px; padding: .6em 1.6em; cursor: pointer; }
+  @keyframes pop { from { opacity: 0; transform: scale(.6); } }
+  .toast { position: fixed; top: 12vh; left: 50%;   transform: translateX(-50%); z-index: 25; background: #a02334; padding: .5em 1.4em; border-radius: 99px; font-weight: 800; font-size: 2.4vh; opacity: 0; pointer-events: none; transition: opacity .3s; }
+  .toast.show { opacity: 1; }
+  .toast.ok { background: #1f8f55; }
+
+  #netbar { position: fixed; top: 1.2vh; left: 50%; transform: translateX(-50%); z-index: 40; background: #a02334; padding: .35em 1.2em; border-radius: 99px; font-weight: 800; font-size: clamp(.8rem, 2vh, 1.3rem); display: none; }
+  #netbar.show { display: block; }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <div class="left">
+    <div class="bar"><span class="mode" id="mode"></span></div>
+    <div class="imgbox" id="imgbox">
+      <img id="pic" alt="โจทย์">
+      <div class="broken" id="broken">กำลังโหลดรูป</div>
+      <div class="pill open" id="pill">🔔 กดตอบได้เลย!</div>
+    </div>
+  </div>
+  <div class="teams" id="teams"></div>
+</div>
+
+<div class="count321" id="c321"><div class="ring" id="ring"></div><div><div class="cap">เตรียมตัว</div><div class="n" id="cn">3</div></div></div>
+<div class="flash" id="flash"><div class="box" id="fbox"></div></div>
+<div class="lb" id="lb"></div>
+<div class="toast" id="toast"></div>
+<div id="netbar">⚠ ขาดการเชื่อมต่อ กำลังต่อใหม่…</div>
+
+<script src="/imgcache.js"></script>
+<script src="/net.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const ROOM = ((/^\/game\/([A-Za-z0-9]{4})/.exec(location.pathname) || [])[1] || '').toUpperCase();
+  if (!ROOM) location.replace('/admin');
+  const MODE_ICON = { 'สถานที่': '📍', 'สิ่งของ': '📦' };
+  let KIND = 'team', SOUND = true, W = 'ทีม', WC = 'ทีม';
+  let S = null, closed = false;
+  const teams = [];
+  const order = { length: 0 };
+  let active = null, phase = 'idle', deadline = 0, undone = false;
+
+  const AU = { ctx: null };
+  function audio() {
+    if (AU.ctx === null) { try { AU.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch { AU.ctx = false; } }
+    return AU.ctx || null;
+  }
+  const audioReady = () => !!AU.ctx && AU.ctx.state === 'running';
+  function note(f, t0, dur, type, vol, f2) {
+    const c = AU.ctx, now = c.currentTime, o = c.createOscillator(), g = c.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, now + t0);
+    if (f2) o.frequency.exponentialRampToValueAtTime(f2, now + t0 + dur);
+    g.gain.setValueAtTime(0.0001, now + t0);
+    g.gain.exponentialRampToValueAtTime(vol, now + t0 + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + t0 + dur);
+    o.connect(g); g.connect(c.destination); o.start(now + t0); o.stop(now + t0 + dur + 0.05);
+  }
+  const SFX = {
+    tick: () => note(900, 0, .08, 'square', .06),
+    count: () => note(520, 0, .18, 'triangle', .16),
+    go: () => { note(784, 0, .12, 'triangle', .18); note(1175, .11, .32, 'triangle', .2); },
+    pop: () => note(660, 0, .1, 'sine', .1, 990),
+    buzz: () => { note(988, 0, .1, 'square', .1); note(1319, .09, .22, 'square', .1); },
+    correct: () => [523, 659, 784, 1047].forEach((f, i) => note(f, i * .1, .24, 'triangle', .18)),
+    wrong: () => note(220, 0, .4, 'sawtooth', .13, 140),
+    timeup: () => { note(300, 0, .18, 'sawtooth', .13); note(300, .24, .18, 'sawtooth', .13); note(240, .48, .4, 'sawtooth', .13); },
+    join: () => { note(600, 0, .08, 'sine', .12); note(900, .08, .14, 'sine', .12); },
+    win: () => [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => note(f, i * .13, .3, 'triangle', .18)),
+  };
+  function play(n) { if (SOUND && audioReady()) { try { SFX[n](); } catch {} } }
+  function unlockAudio() { const c = audio(); if (c && c.state !== 'running') c.resume().then(paintSound, () => {}); paintSound(); }
+  ['pointerdown', 'keydown'].forEach((ev) => addEventListener(ev, unlockAudio, { passive: true }));
+  function paintSound() {}
+  const timers = [];
+  const later =(fn, ms) => timers.push(setTimeout(fn, ms));
+  const clearAll = () => timers.splice(0).forEach(clearTimeout);
+
+  const GAP_VH = 0.9;
+  const MAX_PER_COL = 10;
+  function planColumns(n, H) {
+    const minRow = Math.max(30, innerHeight * 0.042);
+    const gap = innerHeight * GAP_VH / 100;
+    const maxCols = Math.max(1, Math.min(6, Math.floor(innerWidth * 0.6 / 150)));
+    for (let k = Math.max(1, Math.ceil(n / MAX_PER_COL)); k <= maxCols; k++) {
+      const rows = Math.ceil(n / k);
+      if ((rows + 2.2) * minRow + (rows - 1) * gap <= H) return { cols: k, rows };
+    }
+    return { cols: maxCols, rows: Math.ceil(n / maxCols) };
+  }
+
+  function renderTeams() {
+    const wrap = $('teams');
+    teams.forEach((t) => {
+      if (!t.el) {
+        t.el = document.createElement('div');
+        t.el.className = 'team';
+        t.el.innerHTML = `<span class="cd"><b></b></span><span class="nm"></span><span class="num"></span>`;
+        t.el.querySelector('.nm').textContent = t.name;
+      }
+    });
+    wrap.innerHTML = '';
+    const H = wrap.clientHeight;
+    const { cols, rows } = planColumns(teams.length, H);
+    $('stage').style.setProperty('--tw', cols === 1 ? 'clamp(190px, 22vw, 380px)' : `calc(${cols} * clamp(130px, 14vw, 240px) + ${(cols - 1) * GAP_VH}vw)`);
+    for (let c = 0; c < cols; c++) {
+      const colEl = document.createElement('div');
+      colEl.className = 'tcol';
+      const part = teams.slice(c * rows, (c + 1) * rows);
+      part.forEach((t) => colEl.appendChild(t.el));
+      for (let k = part.length; k < rows; k++) { const sp = document.createElement('div'); sp.className = 'tspacer'; colEl.appendChild(sp); }
+      wrap.appendChild(colEl);
+    }
+    wrap.dataset.cols = cols;
+    const gap = innerHeight * GAP_VH / 100;
+    const h = (H - (rows - 1) * gap) / (rows + 2.2);
+    wrap.style.setProperty('--rfs', Math.max(9, Math.min(innerHeight * 0.034, h * 0.42)) + 'px');
+    paintTeams();
+  }
+  function paintTeams() {
+    teams.forEach((t, i) => {
+      t.el.classList.toggle('active', active === i);
+      t.el.classList.toggle('exp', active === i && phase === 'expired');
+    });
+  }
+
+  let tickSec = -1, cnShown = 0;
+  function tick() {
+    if (!S) return;
+    const now = Date.now();
+    teams.forEach((t, i) => {
+      const left = t.coolUntil - now, cooling = left > 0;
+      t.el.classList.toggle('cool', cooling);
+      t.el.classList.toggle('off', !t.online);
+      if (cooling) {
+        t.el.style.setProperty('--p', Math.min(1, left / (t.lockTotal || S.lockMs)));
+        t.el.querySelector('.cd b').textContent = Math.ceil(left / 1000);
+      }
+      if (active === i) t.el.querySelector('.num').textContent = phase === 'answering' ? Math.max(0, Math.ceil((deadline - now) / 1000)) : '0';
+    });
+    const secs = phase === 'answering' ? Math.ceil((deadline - now) / 1000) : -1;
+    if (secs !== tickSec) { tickSec = secs; if (secs > 0 && secs <= 3) play('tick'); }
+    if (phase === 'countdown') {
+      const n = Math.min(3, Math.max(1, Math.ceil((S.countAt - now) / 1000)));
+      if (n !== cnShown) {
+        cnShown = n; $('cn').textContent = n; play('count');
+        for (const id of ['cn', 'ring']) { const el = $(id); el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; }
+      }
+    }
+  }
+  setInterval(tick, 80);
+
+  function setPill() {
+    const p = $('pill');
+    p.className = 'pill';
+    const who = active !== null && teams[active] ? teams[active].name : '';
+    if (phase === 'open' && S && S.adminUp === false) { p.classList.add('exp'); p.textContent = '⏸ รอผู้จัดเกมกลับมา'; }
+    else if (phase === 'open') { p.classList.add('open'); p.textContent = '🔔 กดตอบได้เลย!'; }
+    else if (phase === 'answering') { p.classList.add('ans'); p.textContent = `${who} ได้สิทธิ์ตอบ`; }
+    else if (phase === 'expired') { p.classList.add('exp'); p.textContent = undone ? `↩ ย้อนการตัดสิน — รอผู้ตัดสิน (${who})` : `⏰ หมดเวลา — รอผู้ตัดสิน (${who})`; }
+    p.style.display = ['open', 'answering', 'expired'].includes(phase) ? '' : 'none';
+  }
+
+  let picSeq = 0, shownQ = '';
+  function showQuestion(m) {
+    const md = $('mode');
+    md.innerHTML = m.mode ? `${MODE_ICON[m.mode] || '🏷️'} ${m.mode.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))}` : '';
+    md.parentElement.style.display = m.mode ? '' : 'none';
+    md.classList.remove('pop'); void md.offsetWidth; md.classList.add('pop');
+    const pic = $('pic'), box = $('imgbox');
+    box.classList.add('loading'); pic.style.visibility = '';
+    pic.classList.remove('in'); pic.removeAttribute('src');
+    showPic(m.imgId, ++picSeq).catch(() => { pic.style.visibility = 'hidden'; });
+  }
+  async function showPic(id, seq) {
+    const pic = $('pic'), box = $('imgbox');
+    let src = await ImgCache.objectUrl(id).catch(() => null);
+    if (!src && seq === picSeq) {
+      const r = await ImgCache.store(id);
+      if (r.ok) src = await ImgCache.objectUrl(id).catch(() => null);
+    }
+    if (seq !== picSeq) return;
+    if (!src) { pic.style.visibility = 'hidden'; return; }
+    pic.onload = () => box.classList.remove('loading');
+    pic.src = src;
+    void pic.offsetWidth;
+    pic.classList.add('in');
+  }
+
+  function reloadPic() {
+    if (!S || !S.imgId || !shownQ || phase === 'end' || phase === 'countdown') return;
+    const id = S.imgId, pic = $('pic'), box = $('imgbox'), seq = ++picSeq;
+    box.classList.add('loading'); pic.style.visibility = ''; pic.classList.remove('in'); pic.removeAttribute('src');
+    ImgCache.refresh(id).catch(() => {}).then(() => showPic(id, seq)).catch(() => { if (seq === picSeq) pic.style.visibility = 'hidden'; });
+  }
+
+  function ranking() {
+    const rows = teams.map((t) => ({ name: t.name, score: t.score || 0 }))
+      .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name, 'th', { numeric: true }));
+    let rank = 0, prev = null;
+    rows.forEach((r) => { if (r.score !== prev) { rank++; prev = r.score; } r.rank = rank; });
+    return rows;
+  }
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  function showLeaderboard() {
+    const rows = ranking(), rest = rows.filter((r) => r.rank > 3);
+    const groups = [1, 2, 3].map((k) => rows.filter((r) => r.rank === k)).filter((g) => g.length);
+    const MEDAL = { 1: '★', 2: '★', 3: '★' };
+    const shown = groups.length === 3 ? [groups[1], groups[0], groups[2]] : groups.length === 2 ? [groups[1], groups[0]] : groups;
+    const pods = shown.map((g) => {
+      const rk = g[0].rank;
+      const d = (0.5 + (groups.length - 1 - groups.indexOf(g)) * 1.1).toFixed(2);
+      return `<div class="grp r${rk}" style="--d:${d}s;${groups.length === 1 ? '--mw:50vw' : ''}"><div class="who"><div class="medal">${MEDAL[rk]}</div><div class="nms">${g.map((r) => `<span>${esc(r.name)}</span>`).join('')}</div><div class="sc"><b>${g[0].score}</b> คะแนน</div></div><div class="col">${rk}</div></div>`;
+    }).join('');
+    if (rows[0].score > 0) play('win');
+    const lb = $('lb');
+    lb.className = 'lb show' + (rest.length ? ' has-rest' : '');
+    lb.innerHTML = `<div class="head"><h1>🏆 Leader board</h1><div class="sub">${teams.length} ${WC} · ${order.length} ข้อ${rows[0].score === 0 ? ' · ยังไม่มีใครได้คะแนน' : ''}</div></div>
+      <div class="body"><div class="podium">${pods}</div>${rest.length ? '<div class="restwrap" id="restwrap"></div>' : ''}</div>
+      <div class="confetti" id="conf"></div>`;
+    requestAnimationFrame(() => { layoutRest(rest); fitGroups(); });
+    if (rows[0].score > 0) later(confetti, 600 + groups.length * 1100 + 500);
+  }
+
+  const REST_PER_COL = 10;
+  function layoutRest(rest) {
+    const wrap = $('restwrap'); if (!wrap || !rest.length) return;
+    const n = rest.length, H = wrap.clientHeight;
+    const maxFs = innerHeight * 0.04, minFs = Math.max(15, innerHeight * 0.03);
+    const crowded = n > 20;
+    const maxW = innerWidth * (crowded ? 0.66 : 0.62);
+    const fsFor = (rows) => Math.min(maxFs, ((H - innerHeight * 0.04) / rows) * 0.45);
+    let k = Math.max(1, Math.ceil(n / REST_PER_COL)), fs = fsFor(Math.ceil(n / k));
+    while (fs < minFs && (k + 1) * minFs * 8.5 <= maxW && k < n) { k++; fs = fsFor(Math.ceil(n / k)); }
+    if (crowded) {
+      const em = Math.max(...rest.map((r) => [...r.name].length)) * 0.6 + 1.5 + 1.3 + 1.7;
+      let best = 0;
+      for (let c = Math.ceil(n / REST_PER_COL); c <= Math.min(8, n); c++) {
+        const f = Math.min(maxFs, fsFor(Math.ceil(n / c)), (maxW - (c - 1) * innerWidth * 0.012) / c / em);
+        if (f > best) { best = f; k = c; }
+      }
+      fs = Math.min(maxFs, fsFor(Math.ceil(n / k)));
+    }
+    const rows = Math.ceil(n / k), gap = innerWidth * 0.012;
+    const colW = Math.max(fs * 8.5, k === 1 ? Math.min(innerWidth * 0.32, 560) : 0);
+    $('lb').style.setProperty('--rw', Math.min(maxW, crowded ? maxW : k * colW + (k - 1) * gap) + 'px');
+    wrap.style.setProperty('--rfs', fs + 'px');
+    wrap.classList.toggle('dense', crowded); wrap.style.setProperty('--rkw', crowded ? '1.5' : '1.9'); wrap.style.setProperty('--rsw', crowded ? '1.3' : '1.9');
+    wrap.style.gap = gap + 'px';
+    const step = Math.min(0.09, 1.8 / Math.max(1, n));
+    const head = `<div class="rhead"><span class="rk">อันดับ</span><span class="rn">${W}</span><span class="rs">คะแนน</span></div>`;
+    const row = (r, i) => `<div class="rrow" style="--d:${((n - 1 - i) * step).toFixed(2)}s"><span class="rk">${r.rank}</span><span class="rn">${esc(r.name)}</span><span class="rs">${r.score}</span></div>`;
+    let html = '';
+    for (let c = 0; c < k; c++) {
+      const part = rest.slice(c * rows, (c + 1) * rows);
+      html += `<div class="rcol">${head}<div class="rest">${part.map((r, j) => row(r, c * rows + j)).join('')}${'<div class="rrow sp"></div>'.repeat(rows - part.length)}</div></div>`;
+    }
+    wrap.innerHTML = html;
+    const names = [...wrap.querySelectorAll('.rrow .rn')];
+    const clipped = () => names.some((x) => x.scrollWidth > x.clientWidth + 1);
+    const setFs = (f) => { fs = f; wrap.style.setProperty('--rfs', f + 'px'); };
+    if (!crowded) {
+      for (let t = 0; t < 12 && fs > 12 && clipped(); t++) setFs(fs * 0.94);
+    } else {
+      const hi = fs; let lo = 9;
+      setFs(hi);
+      if (clipped()) { let top = hi; for (let i = 0; i < 9; i++) { const mid = (lo + top) / 2; setFs(mid); if (clipped()) top = mid; else lo = mid; } setFs(lo); }
+    }
+  }
+
+  function fitGroups() {
+    const podium = document.querySelector('.lb .podium'); if (!podium) return;
+    podium.querySelectorAll('.grp').forEach((g) => {
+      const who = g.querySelector('.who'), nms = g.querySelector('.nms'), medal = g.querySelector('.medal');
+      const colH = parseFloat(getComputedStyle(g).getPropertyValue('--h')) / 100 * innerHeight;
+      const room = podium.clientHeight - colH - innerHeight * 0.01;
+      const over = () => who.scrollHeight > room || [...nms.children].some((c) => c.scrollWidth > nms.clientWidth + 1);
+      let px = parseFloat(getComputedStyle(nms).fontSize);
+      for (let t = 0; t < 40 && px > 13 && over(); t++) { px *= 0.93; nms.style.fontSize = px + 'px'; }
+      if (over()) medal.style.display = 'none';
+      for (let t = 0; t < 40 && px > 11 && over(); t++) { px *= 0.93; nms.style.fontSize = px + 'px'; }
+    });
+  }
+
+  function confetti() {
+    const box = $('conf'); if (!box) return;
+    const colors = ['#ffe98f', '#8e5cff', '#ff5d6c', '#5de0b0', '#6fb7ff', '#fff'];
+    box.innerHTML = Array.from({ length: 90 }, () => {
+      const r = Math.random;
+      return `<i style="left:${(r() * 100).toFixed(1)}%;--w:${(0.8 + r() * 1.1).toFixed(2)}vh;--c:${colors[Math.floor(r() * colors.length)]};--t:${(4 + r() * 4).toFixed(1)}s;--dl:${(-r() * 8).toFixed(1)}s;--rot:${Math.floor(360 + r() * 720)}deg"></i>`;
+    }).join('');
+  }
+
+  let tt; function toast(msg, good) { const t = $('toast'); t.textContent = msg; t.classList.toggle('ok', !!good); t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 2200); }
+
+  function syncTeams(list) {
+    const sig = list.map((t) => t.name).join('\n');
+    const names = [];
+    const next = list.map((st) => {
+      let t = teams.find((x) => x.name === st.name);
+      if (!t) { t = { name: st.name }; names.push(st.name); }
+      Object.assign(t, { score: st.score || 0, coolUntil: st.coolUntil, lockTotal: st.lockTotal || 0, online: st.online });
+      return t;
+    });
+    const changed = sig !== teams.map((t) => t.name).join('\n');
+    teams.splice(0, teams.length, ...next);
+    if (changed) renderTeams();
+    return names;
+  }
+
+  function onState(m) {
+    if (m.screen === 'lobby') { location.replace('/room/' + ROOM); return; }
+    const p = S; S = m;
+    KIND = m.kind; SOUND = m.sound !== false; W = KIND === 'solo' ? 'ผู้เล่น' : 'ทีม'; WC = KIND === 'solo' ? 'คน' : 'ทีม';
+    order.length = m.total;
+    const joinedNames = syncTeams(m.teams);
+    const pp = p ? p.phase : null;
+    phase = m.phase; active = m.active ? m.active.i : null; deadline = m.deadline; undone = !!m.undone;
+    if (p && joinedNames.length) { joinedNames.forEach((n) => toast(`👋 ${n} เข้าร่วมเกม`, true)); play('join'); }
+
+    $('c321').classList.toggle('show', phase === 'countdown');
+    if (phase !== 'countdown') cnShown = 0;
+    const fl = $('flash');
+    if (phase === 'flash' && m.flash) { $('fbox').innerHTML = `✅ ถูกต้อง!<small>${esc(m.flash.who)}</small><small>เฉลย: ${esc(m.flash.answer)}</small>`; fl.classList.remove('end'); fl.classList.add('show'); }
+    else fl.classList.remove('show', 'end');
+    if (phase === 'end') { if (pp !== 'end') { clearAll(); showLeaderboard(); } }
+    else if (pp === 'end') { clearAll(); $('lb').classList.remove('show'); $('lb').innerHTML = ''; }
+
+    if (phase === 'countdown') { shownQ = ''; $('pic').classList.remove('in'); $('pic').removeAttribute('src'); ImgCache.store(m.imgId); }
+    else if (phase !== 'end' && m.imgId && (m.idx + '|' + m.imgId) !== shownQ) {
+      shownQ = m.idx + '|' + m.imgId;
+      showQuestion(m);
+      if (pp === 'countdown') play('go'); else if (pp !== null && m.idx > 0) play('pop');
+    }
+    if (m.nextId) ImgCache.store(m.nextId);
+
+    if (p && p.screen === 'game') {
+      if (phase === 'answering' && (pp !== 'answering' || (p.active && p.active.i) !== active)) play('buzz');
+      if (phase === 'expired' && pp === 'answering') play('timeup');
+      if (phase === 'flash' && pp !== 'flash') play('correct');
+      if (phase === 'open' && (pp === 'answering' || pp === 'expired') && m.idx === p.idx && p.active) {
+        toast(`❌ ${p.active.name} ตอบผิด ถูกล็อก ${m.lockMs / 1000} วินาที`); play('wrong');
+      }
+      if (m.undone && !p.undone) toast('↩ ย้อนการตัดสิน');
+    }
+    setPill(); paintTeams(); tick();
+  }
+
+  function closedScreen() {
+    closed = true; clearAll(); net.close();
+    document.body.innerHTML = '<div style="position:fixed;inset:0;display:grid;place-items:center;text-align:center;font:800 5vh Prompt,Tahoma,sans-serif;color:#fff;background:#120b3a">🚪 ห้องนี้ถูกปิดแล้ว</div>';
+  }
+
+  const net = Net.open({ room: ROOM, role: 'preview' });
+  net.onmessage = (e) => {
+    const m = e.data;
+    if (m.t === 'cmd' && m.cmd === 'closeRoom') return closedScreen();
+    if (m.t === 'cmd' && m.cmd === 'reloadImg') return reloadPic();
+    if (m.t === 'state') onState(m);
+  };
+  let sentAudio = null;
+  const reportAudio = () => { const a = audioReady(); if (a !== sentAudio && net.postMessage({ t: 'audio', on: a })) sentAudio = a; };
+  setInterval(reportAudio, 500);
+  net.onstatus = (up) => { $('netbar').classList.toggle('show', !up); if (up) { sentAudio = null; reportAudio(); } };
+  addEventListener('resize', () => { if (teams.length) renderTeams(); });
+  renderTeams();
+</script>
+</body>
+</html>

@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <link rel="preload" href="/fonts/prompt-thai-800-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/prompt-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/fonts/fonts.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Obs Quiz</title>
+<style>
+  :root {
+    --purple: #6c3fdc; --purple2: #8e5cff; --yellow: #ffe98f; --ink: #2a2442; --bg1: #1d1250; --bg2: #09081c;
+    font-family: 'Prompt', Tahoma, 'Segoe UI', sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; color: #fff; background: radial-gradient(1200px 900px at 50% 40%, var(--bg1), var(--bg2)); }
+
+  .orb { position: fixed; border-radius: 50%; filter: blur(70px); opacity: .35; animation: drift 18s ease-in-out infinite alternate; pointer-events: none; }
+  .orb.a { width: 46vmax; height: 46vmax; left: -12vmax; top: -10vmax; background: #5b2fd0; }
+  .orb.b { width: 38vmax; height: 38vmax; right: -10vmax; bottom: -12vmax; background: #c24dff; animation-duration: 24s; }
+  .orb.c { width: 22vmax; height: 22vmax; right: 18vmax; top: 6vmax; background: #3b6dff; animation-duration: 21s; }
+  @keyframes drift { to { transform: translate(4vmax, 3vmax) scale(1.12); } }
+
+  header { position: fixed; top: 0; left: 0; right: 0; text-align: center; padding-top: 3.2vh; z-index: 3; }
+  h1 { margin: 0; font-size: clamp(2.6rem, 10vh, 7rem); line-height: 1.05; letter-spacing: .02em;
+       background: linear-gradient(180deg, #fff 30%, var(--yellow)); -webkit-background-clip: text; background-clip: text; color: transparent;
+       filter: drop-shadow(0 6px 30px rgba(142, 92, 255, .6)); animation: titlein .9s cubic-bezier(.2, 1.3, .4, 1) both; }
+  header p { margin: .5vh 0 0; font-size: clamp(.9rem, 2.4vh, 1.5rem); color: #b9b3e6; letter-spacing: .12em; }
+  @keyframes titlein { from { opacity: 0; transform: translateY(-24px) scale(.9); } }
+
+  .center { position: fixed; inset: 0; display: grid; place-items: center; z-index: 2; pointer-events: none; }
+  .qrwrap { display: grid; justify-items: center; gap: 1.6vh; transform: translateY(1.5vh); animation: pop .8s .2s cubic-bezier(.2, 1.3, .4, 1) both; }
+  .qrcard { position: relative; background: #fff; border-radius: 28px; padding: clamp(14px, 2.4vh, 26px); width: min(40vh, 64vw); aspect-ratio: 1;
+            box-shadow: 0 0 0 6px rgba(255, 255, 255, .08), 0 24px 70px rgba(108, 63, 220, .55); }
+  .qrcard::before { content: ''; position: absolute; inset: -14px; border-radius: 40px; border: 3px solid var(--purple2); opacity: 0; animation: ring 3s ease-out infinite; }
+  .qrcard svg { width: 100%; height: 100%; display: block; }
+  .scan { font-size: clamp(1rem, 2.8vh, 1.8rem); font-weight: 800; }
+  @keyframes ring { 0% { opacity: .9; transform: scale(.96); } 100% { opacity: 0; transform: scale(1.12); } }
+
+  footer { position: fixed; bottom: 0; left: 0; right: 0; display: grid; justify-items: center; gap: 1.4vh; padding-bottom: 3.6vh; z-index: 3; }
+  .count { display: flex; align-items: center; gap: .9em; background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .14); padding: .45em 1.2em; border-radius: 99px; font-size: clamp(.95rem, 2.4vh, 1.5rem); backdrop-filter: blur(8px); }
+  .count b { color: var(--yellow); font-size: 1.25em; font-variant-numeric: tabular-nums; }
+  .count.prep { font-size: clamp(.8rem, 1.9vh, 1.2rem); color: #d6d0f5; transition: opacity .8s; }
+  .count.prep[hidden] { display: none; }
+  .count.prep.fade { opacity: 0; }
+  .dots { display: flex; gap: .35em; }
+  .dots i { width: .7em; height: .7em; border-radius: 50%; background: rgba(255, 255, 255, .18); transition: .35s; }
+  .dots i.on { background: var(--yellow); box-shadow: 0 0 10px var(--yellow); transform: scale(1.15); }
+
+  #field { position: fixed; inset: 0; z-index: 1; pointer-events: none; }
+  .chip { position: absolute; left: 0; top: 0; }
+  .chip .pop { animation: chipin .9s cubic-bezier(.2, 1.6, .4, 1) both; }
+  .chip .float { display: block; padding: .35em 1em; border-radius: 16px; background: var(--yellow); color: var(--ink); font-weight: 800; white-space: nowrap;
+                 font-size: calc(clamp(1rem, 3vh, 2rem) * var(--scale, 1)); box-shadow: 0 6px 20px rgba(0, 0, 0, .35); transform: rotate(var(--rot));
+                 animation: float var(--dur) ease-in-out var(--delay) infinite alternate; transition: opacity .5s, filter .5s; }
+  .chip.new .float::after { content: ''; position: absolute; inset: -4px; border-radius: 20px; border: 3px solid var(--yellow); animation: burst 1.1s ease-out both; }
+  .chip .float { position: relative; }
+  .chip .dv { position: absolute; top: -.6em; right: -.45em; font-style: normal; font-size: .5em; line-height: 1.2; padding: .1em .55em; border-radius: 99px; background: #8e5cff; color: #fff; box-shadow: 0 2px 0 #3d1f94; }
+  .chip.idle .float { opacity: .38; filter: saturate(.4); }
+  .chip.off .float { opacity: .3; filter: grayscale(1); }
+  @keyframes float { from { transform: translate(calc(var(--dx) * -1), calc(var(--dy) * -1)) rotate(var(--rot)); } to { transform: translate(var(--dx), var(--dy)) rotate(calc(var(--rot) * -1)); } }
+  @keyframes chipin { from { opacity: 0; transform: scale(0) rotate(-25deg); } }
+  @keyframes burst { from { opacity: .9; transform: scale(1); } to { opacity: 0; transform: scale(1.7); } }
+  @keyframes pop { from { opacity: 0; transform: translateY(1.5vh) scale(.8); } }
+
+  #go { position: fixed; inset: 0; z-index: 20; display: none; place-items: center; text-align: center; background: rgba(9, 8, 28, .88); backdrop-filter: blur(6px); }
+  #go.show { display: grid; }
+  #go h2 { margin: 0; font-size: 14vh; animation: pop .5s cubic-bezier(.2, 1.5, .4, 1) both; }
+  #go p { color: #b9b3e6; font-size: 2.4vh; }
+
+  #netbar { position: fixed; top: 1.2vh; left: 50%; transform: translateX(-50%); z-index: 40; background: #a02334; padding: .35em 1.2em; border-radius: 99px; font-weight: 800; font-size: clamp(.8rem, 2vh, 1.3rem); display: none; }
+  #netbar.show { display: block; }
+</style>
+</head>
+<body>
+<div class="orb a"></div><div class="orb b"></div><div class="orb c"></div>
+
+<header>
+  <h1 id="title">Obs Quiz</h1>
+</header>
+
+<div id="field"></div>
+
+<div class="center">
+  <div class="qrwrap" id="qrwrap">
+    <div class="qrcard" id="qr"></div>
+    <div class="scan">📱 สแกนเพื่อเข้าร่วม</div>
+  </div>
+</div>
+
+<footer id="foot">
+  <div class="count"><span>เข้าร่วมแล้ว <b id="n">0</b> <span id="nw">ทีม</span></span></div>
+  <div class="count prep" id="prep" hidden><span id="prepT"></span></div>
+</footer>
+
+<div id="go"><div><h2>เริ่มเกม!</h2><p>เตรียมนับถอยหลัง…</p></div></div>
+<div id="netbar">⚠ ขาดการเชื่อมต่อ กำลังต่อใหม่…</div>
+
+<script src="/vendor/qrcode.js"></script>
+<script src="/imgcache.js"></script>
+<script src="/net.js"></script>
+<script>
+  const ROOM = ((/^\/room\/([A-Za-z0-9]{4})/.exec(location.pathname) || [])[1] || '').toUpperCase();
+  if (!ROOM) location.replace('/admin');
+  const $ = (id) => document.getElementById(id);
+  const field = $('field');
+  let S = null, KIND = 'team', FIXED = false, WC = 'ทีม';
+  const teams = [];
+
+  const joinUrl = location.origin + '/join/' + ROOM;
+  (function drawQR() {
+    const qr = qrcode(0, 'M');
+    qr.addData(joinUrl);
+    qr.make();
+    const n = qr.getModuleCount();
+    let d = '';
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) d += `M${c} ${r}h1v1h-1z`;
+    $('qr').innerHTML = `<svg viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges"><path d="${d}" fill="#14102b"/></svg>`;
+  })();
+
+  function scaleFor(n) { return Math.max(0.5, Math.min(1, 1 - (n - 8) * 0.025)); }
+  const rect = (el) => el.getBoundingClientRect();
+  const inflate = (r, m) => ({ l: r.left - m, t: r.top - m, r: r.right + m, b: r.bottom + m });
+  const hit = (a, b) => a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t;
+
+  function blockers() {
+    return [[document.querySelector('header'), 18], [$('qrwrap'), 52], [$('foot'), 18]].map(([el, m]) => inflate(rect(el), m));
+  }
+
+  function place(t, others) {
+    const w = t.el.offsetWidth, h = t.el.offsetHeight, W = innerWidth, H = innerHeight, pad = 14;
+    const fixed = blockers();
+    let best = null, bestScore = Infinity;
+    for (let i = 0; i < 500; i++) {
+      const x = pad + Math.random() * Math.max(1, W - w - pad * 2);
+      const y = pad + Math.random() * Math.max(1, H - h - pad * 2);
+      const box = { l: x, t: y, r: x + w, b: y + h };
+      const bad = fixed.filter((f) => hit(box, f)).length * 10 + others.filter((o) => hit(box, inflate({ left: o.l, top: o.t, right: o.r, bottom: o.b }, 14))).length;
+      if (bad < bestScore) { bestScore = bad; best = box; if (!bad) break; }
+    }
+    t.box = best;
+    t.el.style.transform = `translate(${best.l}px, ${best.t}px)`;
+  }
+
+  function layoutAll() {
+    const placed = [];
+    for (const t of teams) { place(t, placed); placed.push(t.box); }
+  }
+
+  function joinedN() { return FIXED ? teams.filter((t) => t.devs > 0).length : teams.length; }
+  function updateCount() { $('n').textContent = joinedN(); $('nw').textContent = WC; }
+
+  function addChip(label) {
+    const oldScale = scaleFor(teams.length), newScale = scaleFor(teams.length + 1);
+    if (newScale !== oldScale) field.style.setProperty('--scale', newScale);
+    const el = document.createElement('div');
+    el.className = 'chip new';
+    const rnd = (a, b) => a + Math.random() * (b - a);
+    el.innerHTML = `<div class="pop"><span class="float" style="--rot:${rnd(-4, 4).toFixed(1)}deg;--dx:${rnd(6, 16).toFixed(0)}px;--dy:${rnd(6, 16).toFixed(0)}px;--dur:${rnd(3, 5.5).toFixed(1)}s;--delay:${rnd(-3, 0).toFixed(1)}s"></span></div>`;
+    el.querySelector('.float').textContent = label;
+    field.appendChild(el);
+    const t = { label, el, online: true, box: null, devs: 0 };
+    teams.push(t);
+    if (newScale !== oldScale) layoutAll(); else place(t, teams.filter((x) => x !== t && x.box).map((x) => x.box));
+    setTimeout(() => el.classList.remove('new'), 1300);
+    return t;
+  }
+  function removeChip(t) {
+    teams.splice(teams.indexOf(t), 1);
+    t.el.remove();
+    field.style.setProperty('--scale', scaleFor(teams.length));
+    layoutAll();
+  }
+  function paintDevs(t) {
+    t.el.classList.toggle('idle', FIXED && t.devs === 0);
+    t.el.classList.toggle('off', !t.online);
+    let dv = t.el.querySelector('.dv');
+    if (t.devs < 2) { if (dv) dv.remove(); return; }
+    if (!dv) { dv = document.createElement('i'); dv.className = 'dv'; t.el.querySelector('.float').appendChild(dv); }
+    dv.textContent = '📱' + t.devs;
+  }
+  let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(layoutAll, 150); });
+
+  let going = false;
+  function onState(m) {
+    if (m.screen === 'game') {
+      if (going) return; going = true;
+      if (m.phase === 'countdown') $('go').classList.add('show');
+      setTimeout(() => location.replace('/game/' + ROOM), m.phase === 'countdown' ? 900 : 0);
+      return;
+    }
+    S = m; KIND = m.kind; FIXED = !!m.fixed; WC = KIND === 'solo' ? 'คน' : 'ทีม';
+    const names = m.teams.map((t) => t.name);
+    teams.filter((t) => !names.includes(t.label)).forEach(removeChip);
+    m.teams.forEach((st) => {
+      let t = teams.find((x) => x.label === st.name) || addChip(st.name);
+      t.devs = st.devs; t.online = st.online; paintDevs(t);
+    });
+    updateCount();
+    if (m.imgs) prepImages(m.imgs);
+  }
+
+  const PREP_PAR = 4;
+  let PREP = null, prepSig = '', prepGen = 0, prepFaded = false, fadeTimer = 0, lastSent = 0;
+  function reportPrep(force) {
+    const now = Date.now();
+    if (!force && now - lastSent < 400) return;
+    lastSent = now; net.postMessage({ t: 'prep', prep: PREP });
+  }
+  function showPrep() {
+    const p = PREP, box = $('prep');
+    if (!p) return;
+    const fin = !p.fail && p.total > 0 && p.done + p.err >= p.total;
+    box.hidden = false;
+    $('prepT').textContent = p.fail ? '⚠️ อ่านรายการรูปจาก Drive ไม่ได้'
+      : p.nocache ? '⚠️ เบราว์เซอร์นี้เก็บรูปไว้ในเครื่องไม่ได้'
+      : !p.total ? '🖼️ กำลังอ่านรายการรูป…'
+      : fin ? (p.err ? `⚠️ เตรียมรูปแล้ว ${p.done}/${p.total} · โหลดไม่ขึ้น ${p.err} รูป` : `✔ เตรียมรูปครบแล้ว ${p.total}/${p.total}`)
+      : `🖼️ เตรียมรูปแล้ว ${p.done}/${p.total}`;
+    if (fin && !p.err && !prepFaded) { prepFaded = true; fadeTimer = setTimeout(() => box.classList.add('fade'), 4000); }
+    reportPrep(fin || p.fail || p.nocache);
+  }
+  async function prepImages(ids) {
+    const sig = ids.join(',');
+    if (sig === prepSig) return;
+    prepSig = sig;
+    const gen = ++prepGen;
+    clearTimeout(fadeTimer); prepFaded = false; $('prep').classList.remove('fade');
+    PREP = { total: ids.length, done: 0, err: 0, fail: false };
+    if (!ImgCache.supported) { PREP.nocache = true; showPrep(); return; }
+    showPrep();
+    await ImgCache.prune(ids).catch(() => {});
+    let next = 0;
+    const worker = async () => {
+      while (gen === prepGen && next < ids.length) {
+        const r = await ImgCache.store(ids[next++]);
+        if (gen !== prepGen) return;
+        if (r.ok) PREP.done++; else PREP.err++;
+        showPrep();
+      }
+    };
+    await Promise.all(Array.from({ length: PREP_PAR }, worker));
+  }
+
+  function closedScreen() {
+    net.close();
+    document.body.innerHTML = '<div style="position:fixed;inset:0;display:grid;place-items:center;text-align:center;font:800 5vh Prompt,Tahoma,sans-serif;color:#fff;background:#120b3a">🚪 ห้องนี้ถูกปิดแล้ว<br><small style="font-size:.4em;font-weight:600;color:#b9b3e6">ผู้จัดเกมปิดห้องจากหน้า Admin</small></div>';
+  }
+
+  const net = Net.open({ room: ROOM, role: 'preview' });
+  net.onmessage = (e) => {
+    const m = e.data;
+    if (m.t === 'cmd' && m.cmd === 'closeRoom') return closedScreen();
+    if (m.t === 'state') onState(m);
+  };
+  net.onstatus = (up) => { $('netbar').classList.toggle('show', !up); if (up && PREP) reportPrep(true); };
+</script>
+</body>
+</html>

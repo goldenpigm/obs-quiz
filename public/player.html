@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <link rel="preload" href="/fonts/prompt-thai-800-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/prompt-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/fonts/fonts.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Obs Quiz</title>
+<style>
+  :root {
+    --purple: #6c3fdc; --purple2: #8e5cff; --yellow: #ffe98f; --ink: #2a2442; --ok: #1fa971; --bad: #ff5d6c; --bg1: #1d1250; --bg2: #09081c;
+    font-family: 'Prompt', Tahoma, 'Segoe UI', sans-serif;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; color: #fff; background: radial-gradient(900px 700px at 50% 20%, var(--bg1), var(--bg2)) fixed; overscroll-behavior: none; user-select: none; -webkit-user-select: none; }
+  button { font: inherit; color: inherit; border: 0; cursor: pointer; }
+
+  .phone { height: 100dvh; display: flex; flex-direction: column; gap: 1.6dvh; padding: max(2dvh, env(safe-area-inset-top)) 16px max(2dvh, env(safe-area-inset-bottom)); position: relative; overflow: hidden; }
+  @media (min-width: 521px) {
+    body { display: grid; place-items: center; }
+    .phone { width: 390px; height: min(820px, 96dvh); padding: 18px 16px; border: 3px solid rgba(255, 255, 255, .22); border-radius: 40px; background: rgba(0, 0, 0, .35); }
+  }
+
+  .head { display: grid; gap: 1.2dvh; }
+  .team { justify-self: stretch; text-align: center; background: var(--yellow); color: var(--ink); font-weight: 900; font-size: clamp(1.6rem, 5dvh, 2.4rem); border-radius: 18px; padding: .15em .6em; box-shadow: 0 5px 0 rgba(0, 0, 0, .35); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .point { display: flex; align-items: center; justify-content: center; gap: .9em; background: rgba(255, 255, 255, .09); border: 1px solid rgba(255, 255, 255, .15); border-radius: 16px; padding: .5em 1em; font-weight: 800; font-size: 1.15rem; }
+  .point b { font-size: 1.7rem; color: var(--yellow); min-width: 1.5em; text-align: center; font-variant-numeric: tabular-nums; display: inline-block; }
+  .point b.bump { animation: bump .7s cubic-bezier(.2, 1.6, .4, 1); }
+  @keyframes bump { 30% { transform: scale(1.8); color: #fff; } }
+
+  .pick { display: none; flex: 1; min-height: 0; width: 100%; flex-direction: column; gap: 1.4dvh; padding: 2.4dvh 16px; border-radius: 30px; background: linear-gradient(160deg, #4a4673, #35325a); box-shadow: 0 10px 0 #232041; }
+  .pick.show { display: flex; }
+  .zone.hide { display: none; }
+  .pick h2 { margin: 0; text-align: center; font-size: clamp(1.5rem, 4.4dvh, 2.2rem); }
+  .pick .pnew { flex: none; padding: .75em 1em; border-radius: 18px; background: linear-gradient(135deg, var(--purple2), var(--purple)); box-shadow: 0 6px 0 #3d1f94; font-weight: 900; font-size: 1.3rem; }
+  .pick .pnew:active { transform: translateY(4px); box-shadow: 0 2px 0 #3d1f94; }
+  .pick .plab { flex: none; text-align: center; color: #cfcbf3; font-weight: 700; font-size: .95rem; }
+  .pick .pl { flex: 1; min-height: 0; overflow-y: auto; display: grid; gap: 8px; align-content: start; scrollbar-width: none; }
+  .pick .pl::-webkit-scrollbar { display: none; }
+  .pick input { flex: none; width: 100%; padding: .8em 1em; border-radius: 18px; border: 3px solid transparent; background: #fff; color: #1b1340; font: 800 1.4rem/1.2 inherit; font-family: inherit; text-align: center; outline: none; }
+  .pick input:focus { border-color: var(--purple2); }
+  .pick input::placeholder { color: #9a95bf; font-weight: 600; }
+  .pk { display: flex; align-items: center; justify-content: space-between; gap: .6em; padding: .7em 1em; border-radius: 16px; background: rgba(255, 255, 255, .12); border: 1px solid rgba(255, 255, 255, .18); font-weight: 800; font-size: 1.2rem; text-align: left; }
+  .pk small { color: #cfcbf3; font-weight: 600; font-size: .8rem; white-space: nowrap; }
+  .pk:active { background: rgba(255, 255, 255, .22); }
+  .pk.full { opacity: .5; }
+  .pk.full small { color: #ffb4b4; }
+
+  .zone { flex: 1; min-height: 0; width: 100%; border-radius: 30px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.4dvh; text-align: center; padding: 3dvh 18px;
+          background: linear-gradient(160deg, var(--purple2), var(--purple)); box-shadow: 0 10px 0 #3d1f94, 0 24px 50px rgba(108, 63, 220, .45); transition: transform .06s, box-shadow .06s, background .25s, filter .25s; position: relative; overflow: hidden; }
+  .zone .ico { font-size: clamp(4rem, 16dvh, 8rem); line-height: 1; }
+  .zone .ttl { font-size: clamp(1.7rem, 5.6dvh, 2.8rem); font-weight: 900; line-height: 1.15; text-wrap: balance; }
+  .zone .sub { font-size: clamp(1.2rem, 3.2dvh, 1.6rem); color: #fff; font-weight: 700; min-height: 1.3em; text-wrap: balance; text-shadow: 0 1px 6px rgba(0, 0, 0, .35); }
+  .zone .num { font-size: clamp(3.4rem, 13dvh, 6.5rem); font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+  .zone .num:empty { display: none; }
+  .zone .bar { position: absolute; left: 0; bottom: 0; height: 1.2dvh; background: rgba(255, 255, 255, .55); width: var(--p, 0%); transition: width .1s linear; }
+
+  .zone.open { animation: breathe 1.4s ease-in-out infinite; }
+  .zone.open:active { transform: translateY(8px); box-shadow: 0 2px 0 #3d1f94, 0 10px 24px rgba(108, 63, 220, .45); animation: none; }
+  .zone.open .ico { animation: wave 1.1s ease-in-out infinite; transform-origin: 60% 90%; }
+  @keyframes breathe { 50% { filter: brightness(1.18); } }
+  @keyframes wave { 0%, 100% { transform: rotate(-10deg); } 50% { transform: rotate(14deg); } }
+
+  .zone.wait, .zone.other, .zone.off, .zone.removed { background: linear-gradient(160deg, #4a4673, #35325a); box-shadow: 0 10px 0 #232041; }
+  .zone.me { background: linear-gradient(160deg, #ffb347, #f08a00); box-shadow: 0 10px 0 #a65b00, 0 24px 50px rgba(240, 138, 0, .45); color: #2a1a00; animation: breathe 1s ease-in-out infinite; }
+  .zone.me .sub { color: #2a1a00; text-shadow: none; }
+  .zone.exp { background: linear-gradient(160deg, #ff8a5c, #e0472c); box-shadow: 0 10px 0 #8f2412; }
+  .zone.win { background: linear-gradient(160deg, #2fd08f, #14915f); box-shadow: 0 10px 0 #0b5a3a; animation: win .6s cubic-bezier(.2, 1.4, .4, 1); }
+  @keyframes win { from { transform: scale(.9); } }
+  .zone.locked { background: linear-gradient(160deg, #6b2e3a, #43202a); box-shadow: 0 10px 0 #2a131a; }
+  .zone.locked.shake { animation: shake .4s; }
+  @keyframes shake { 20%, 60% { transform: translateX(-10px); } 40%, 80% { transform: translateX(10px); } }
+  .zone.end { background: linear-gradient(160deg, var(--purple2), var(--purple)); animation: none; }
+  .zone.removed { cursor: pointer; }
+  .zone:not(.open):not(.removed) { cursor: default; }
+
+  .modal { position: absolute; inset: 0; z-index: 20; display: none; align-items: center; justify-content: center; background: rgba(8, 6, 24, .7); backdrop-filter: blur(4px); padding: 24px; border-radius: inherit; }
+  .modal.show { display: flex; }
+  .card { background: #fff; color: var(--ink); border-radius: 26px; padding: 4dvh 22px 3dvh; text-align: center; width: 100%; max-width: 320px; animation: pop .35s cubic-bezier(.2, 1.4, .4, 1); box-shadow: 0 20px 60px rgba(0, 0, 0, .5); }
+  @keyframes pop { from { transform: scale(.7); opacity: 0; } }
+  .card .e { font-size: 3.2rem; }
+  .card h2 { margin: .2em 0 .1em; font-size: 1.6rem; }
+  .card p { margin: 0 0 1.2em; color: #6a6488; }
+  .card button { background: linear-gradient(135deg, var(--purple2), var(--purple)); color: #fff; font-weight: 900; font-size: 1.3rem; border-radius: 16px; padding: .5em 2.6em; box-shadow: 0 5px 0 #3d1f94; }
+  .card button:active { transform: translateY(4px); box-shadow: 0 1px 0 #3d1f94; }
+  .card .btns { display: flex; gap: 10px; justify-content: center; }
+  .card .btns button { padding: .5em 1.4em; flex: 1; }
+  .card .btns .ghost { display: none; background: #ece9fa; color: #4b4570; box-shadow: 0 5px 0 #c9c3e6; }
+  .card .btns.two .ghost { display: block; }
+
+  .net { flex: none; background: rgba(160, 35, 52, .92); border: 1px solid rgba(255, 255, 255, .2); border-radius: 16px; text-align: center; padding: .5em 1em; font-size: .9rem; line-height: 1.3; font-weight: 800; white-space: normal; text-wrap: balance; overflow-wrap: anywhere; display: none; }
+  .net.show { display: block; }
+</style>
+</head>
+<body>
+<div class="phone" id="phone">
+  <div class="net" id="net">📡 ขาดการเชื่อมต่อ กำลังต่อใหม่…</div>
+  <div class="head">
+    <div class="team" id="team">Team —</div>
+    <div class="point">Point <b id="pt">0</b></div>
+  </div>
+
+  <div class="pick" id="pick">
+    <h2>เข้าร่วมทีม</h2>
+    <input id="tnick" maxlength="16" placeholder="ตั้งชื่อทีมของคุณ (ไม่ใส่ก็ได้)" enterkeyhint="go" spellcheck="false">
+    <button class="pnew" id="pkNew" type="button">＋ สร้างทีมใหม่</button>
+    <div class="plab" id="plab">หรือเข้าร่วมทีมที่มีอยู่แล้ว (เพื่อนร่วมทีมเลือกทีมเดียวกัน)</div>
+    <div class="pl" id="pickList"></div>
+  </div>
+
+  <form class="pick" id="nameBox" autocomplete="off">
+    <h2>ใส่ชื่อของคุณ</h2>
+    <input id="nick" maxlength="16" placeholder="ชื่อที่จะขึ้นบนจอ" enterkeyhint="go" autocapitalize="words" spellcheck="false">
+    <button class="pnew" id="nickGo" type="submit">เข้าร่วม</button>
+  </form>
+
+  <button class="zone wait" id="zone" type="button">
+    <div class="ico" id="ico">⏳</div>
+    <div class="ttl" id="ttl">กำลังเข้าร่วม…</div>
+    <div class="num" id="num"></div>
+    <div class="sub" id="sub"></div>
+    <i class="bar" id="bar"></i>
+  </button>
+
+  <div class="modal" id="modal">
+    <div class="card">
+      <div class="e" id="me">😅</div>
+      <h2 id="mt">โธ่… กดตอบยังไม่ทันนะ</h2>
+      <p id="mp">ทีมอื่นกดไปก่อนแล้ว</p>
+      <div class="btns"><button id="mno" class="ghost" type="button">ยกเลิก</button><button id="mok" type="button">ok</button></div>
+    </div>
+  </div>
+</div>
+
+<script src="/net.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const ROOM = ((/^\/join\/([A-Za-z0-9]+)/.exec(location.pathname) || [])[1] || new URLSearchParams(location.search).get('room') || '').toUpperCase();
+  const KEY = 'obs-quiz-team-' + ROOM;
+  let closed = false;
+  let roomFull = false;
+  let S = null, name = sessionStorage.getItem(KEY), joinedAt = 0, req = '', cur = { k: 'wait' }, lastScore = 0, pending = false;
+  let lastBuzz = '', lastAuto = 0, wasRemoved = false;
+  const solo = () => !!S && S.kind === 'solo';
+  const OTHER = () => (solo() ? 'ผู้เล่นอื่น' : 'ทีมอื่น');
+
+  const DEV = sessionStorage.getItem(KEY + '-dev') || (() => { const d = Math.random().toString(36).slice(2); sessionStorage.setItem(KEY + '-dev', d); return d; })();
+  function join(forget, how) {
+    if (forget) { name = null; sessionStorage.removeItem(KEY); }
+    req = Math.random().toString(36).slice(2);
+    net.postMessage({ t: 'join', name: (how && how.pick) || name, fresh: !!(how && how.fresh), nick: how && how.nick, req });
+  }
+  const net = Net.open({ room: ROOM, role: 'player', dev: DEV });
+  net.onstatus = (up) => { if (up && name) join(); render(); };
+
+  net.onmessage = (e) => {
+    const m = e.data;
+    if (m.t === 'cmd' && m.cmd === 'closeRoom') { closed = true; render(); }
+    else if (m.t === 'state') { S = m; render(); }
+    else if (m.t === 'joined' && m.req === req) { name = m.name; wasRemoved = false; joinedAt = Date.now(); sessionStorage.setItem(KEY, name); render(); }
+    else if (m.t === 'roomfull' && !m.req) { roomFull = true; render(); }
+    else if (m.t === 'roomfull') popup('ห้องเต็มแล้ว', solo() ? 'ห้องนี้มีผู้เล่นครบจำนวนสูงสุดแล้ว' : 'ห้องนี้มีทีมครบจำนวนสูงสุดแล้ว สร้างทีมใหม่ไม่ได้ เลือกเข้าทีมที่มีอยู่แทน', '🚫');
+    else if (m.t === 'full' && m.req === req) popup('ทีมนี้เต็มแล้ว', `${m.name} มีครบ ${m.max} เครื่องแล้ว กรุณาเลือกทีมอื่น`, '🚫');
+    else if (m.t === 'buzzResult' && m.req === lastBuzz) {
+      pending = false;
+      if (m.result === 'late') infoPopup('โธ่… กดตอบยังไม่ทันนะ', OTHER() + 'กดไปก่อนแล้ว');
+      else if (m.result === 'locked') shake();
+      else if (m.result === 'paused') popup('รอผู้จัดเกมกลับมา', 'ผู้จัดเกมหลุดการเชื่อมต่อ เกมหยุดรอ กดตอบได้เมื่อผู้จัดกลับมา', '⏸');
+    }
+  };
+
+  const canLateJoin = () => !!S && S.screen === 'game' && S.late !== false && S.phase !== 'end' && !S.teams.some((t) => t.name === name);
+
+  function compute() {
+    const now = Date.now();
+    if (!ROOM) return { k: 'off', ico: '🚫', ttl: 'ไม่พบห้อง', sub: 'สแกน QR จากหน้าจอเกมอีกครั้ง' };
+    if (closed) return { k: 'off', ico: '🚪', ttl: 'ห้องถูกปิดแล้ว', sub: 'ผู้จัดเกมปิดห้องนี้' };
+    if (roomFull) return { k: 'off', ico: '🚫', ttl: 'ห้องเต็มแล้ว', sub: 'ห้องนี้มีผู้เล่นครบจำนวนสูงสุดแล้ว' };
+    if (!S || !net.up) return { k: 'off', ico: '📡', ttl: 'เชื่อมต่อไม่ได้', sub: 'รอการเชื่อมต่อ…' };
+    const names = S.teams.map((t) => t.name);
+    const me = S.teams.find((t) => t.name === name);
+
+    if (S.screen === 'lobby') {
+      if (!name) return { k: 'wait', ico: '📡', ttl: 'กำลังเข้าร่วม…', sub: '' };
+      if (!me && now - joinedAt > 3000) wasRemoved = true;
+      if (!me && now - joinedAt > 3000) return { k: 'removed', ico: '🚪', ttl: solo() ? 'คุณถูกนำออกจากห้อง' : 'ทีมของคุณถูกนำออกจากห้อง', sub: 'แตะเพื่อเข้าร่วมใหม่' };
+      const mates = !solo() && me && me.devs > 1 ? `ทีมของคุณมี ${me.devs}${S.max ? '/' + S.max : ''} เครื่อง · ` : '';
+      const joinedN = S.fixed ? S.teams.filter((t) => t.devs > 0).length : names.length;
+      return { k: 'wait', ico: '⏳', ttl: 'รอผู้จัดเริ่มเกม', sub: `${mates}เข้าร่วมแล้ว ${joinedN} ${solo() ? 'คน' : 'ทีม'}` };
+    }
+    if (!me) {
+      if (wasRemoved && canLateJoin()) return { k: 'removed', ico: '🚪', ttl: solo() ? 'คุณถูกนำออกจากห้อง' : 'ทีมของคุณถูกนำออกจากห้อง', sub: 'แตะเพื่อเข้าร่วมใหม่' };
+      if (canLateJoin()) return { k: 'wait', ico: '👋', ttl: 'เกมเริ่มไปแล้ว', sub: 'เข้าร่วมได้เลย เริ่มที่ 0 คะแนน' };
+      return S.phase === 'end'
+        ? { k: 'removed', ico: '🏁', ttl: 'เกมจบแล้ว', sub: 'รอผู้จัดเริ่มรอบใหม่' }
+        : { k: 'removed', ico: '🚫', ttl: 'เกมเริ่มไปแล้ว', sub: S.late === false ? 'ผู้จัดไม่เปิดรับผู้เล่นเพิ่มระหว่างเกม' : (solo() ? 'คุณไม่ได้อยู่ในเกมนี้' : 'ทีมของคุณไม่อยู่ในเกมนี้') };
+    }
+    const mine = S.active && S.active.name === name;
+    const locked = me.coolUntil > now;
+    switch (S.phase) {
+      case 'countdown': return { k: 'wait', ico: '🎬', ttl: 'เตรียมตัว…', sub: 'เกมกำลังจะเริ่ม' };
+      case 'open':
+        if (locked) return { k: 'locked', ico: '🔒', ttl: 'ตอบผิด ถูกล็อก', sub: 'รอเวลาล็อกหมดก่อนนะ', lock: me.coolUntil };
+        if (S.adminUp === false) return { k: 'wait', ico: '⏸', ttl: 'รอผู้จัดเกมกลับมา', sub: 'ผู้จัดเกมหลุดการเชื่อมต่อ เกมหยุดรอ' };
+        return { k: 'open', ico: '🖐', ttl: 'กดเลย!', sub: 'แตะโซนนี้เมื่อรู้คำตอบ' };
+      case 'answering':
+        return mine ? { k: 'me', ico: '🎤', ttl: 'ถึงตาคุณแล้ว!', sub: 'ตอบออกเสียงได้เลย', until: S.deadline }
+                    : { k: 'other', ico: '🙊', ttl: `${S.active.name} ได้สิทธิ์ตอบ`, sub: 'รอผลตัดสิน…' };
+      case 'expired':
+        return mine ? { k: 'exp', ico: '⏰', ttl: 'หมดเวลา', sub: 'รอผู้ตัดสินนะ' }
+                    : { k: 'other', ico: '⏰', ttl: `${S.active.name} หมดเวลาตอบ`, sub: 'รอผลตัดสิน…' };
+      case 'flash':
+        return mine ? { k: 'win', ico: '🎉', ttl: 'ตอบถูก! +1 คะแนน', sub: 'รอข้อต่อไป' }
+                    : { k: 'other', ico: '✅', ttl: `${S.active ? S.active.name : OTHER()} ตอบถูก`, sub: 'รอข้อต่อไป…' };
+      case 'end': return { k: 'end', ico: '🏁', ttl: 'จบเกม', sub: `คุณได้ ${me.score || 0} คะแนน — ดู Leader board บนจอ` };
+      default: return { k: 'wait', ico: '⏳', ttl: 'รอสักครู่…', sub: '' };
+    }
+  }
+
+  function render() {
+    checkInfo();
+    cur = compute();
+    const z = $('zone');
+    z.className = 'zone ' + cur.k;
+    $('ico').textContent = cur.ico;
+    $('ttl').textContent = cur.ttl;
+    $('sub').textContent = cur.sub || '';
+    $('team').textContent = name || (solo() ? '—' : 'Team —');
+    $('team').parentElement.style.display = S && S.screen === 'game' && !closed && name && S.teams.some((t) => t.name === name) ? '' : 'none';
+    const choosing = !!S && (S.screen === 'lobby' || canLateJoin()) && !name && !closed && net.up;
+    const custom = solo() || !S || S.custom !== false;
+    const autoJoin = choosing && solo() && !custom;
+    $('pick').classList.toggle('show', choosing && !solo());
+    $('nameBox').classList.toggle('show', choosing && solo() && custom);
+    $('tnick').style.display = custom ? '' : 'none';
+    const fx = !!S && S.fixed === true;
+    $('pkNew').style.display = fx ? 'none' : '';
+    $('plab').textContent = fx ? 'แตะทีมของคุณ (เพื่อนร่วมทีมเลือกทีมเดียวกัน)' : 'หรือเข้าร่วมทีมที่มีอยู่แล้ว (เพื่อนร่วมทีมเลือกทีมเดียวกัน)';
+    $('pick').querySelector('h2').textContent = fx ? 'เลือกทีมของคุณ' : 'เข้าร่วมทีม';
+    $('zone').classList.toggle('hide', choosing && !autoJoin);
+    if (autoJoin && Date.now() - lastAuto > 1500) { lastAuto = Date.now(); join(false, { fresh: true }); }
+    if (choosing && !solo()) paintPick();
+    if (name && !wasRemoved && canLateJoin() && Date.now() - lastAuto > 1500) { lastAuto = Date.now(); join(); }
+
+    const me = S && S.teams && S.teams.find((t) => t.name === name);
+    const score = (me && me.score) || 0;
+    $('pt').textContent = score;
+    if (score > lastScore) { $('pt').classList.remove('bump'); void $('pt').offsetWidth; $('pt').classList.add('bump'); }
+    lastScore = score;
+
+    tick();
+  }
+
+  let pickSig = '';
+  function paintPick() {
+    const list = (S.teams || []).concat((S.slots || []).map((n) => ({ name: n, devs: 0 })));
+    const mx = S.max || 0;
+    const isFull = (t) => !!mx && t.devs >= mx && t.name !== name;
+    const sig = JSON.stringify([mx, name, list.map((t) => [t.name, t.devs])]);
+    $('plab').style.display = list.length ? '' : 'none';
+    if (sig === pickSig) return;
+    pickSig = sig;
+    $('pickList').innerHTML = list.map((t) => `<button class="pk ${isFull(t) ? 'full' : ''}" type="button" data-t="${t.name}" data-full="${isFull(t) ? 1 : ''}"><span>${t.name}</span><small>${isFull(t) ? `🚫 เต็มแล้ว ${t.devs}/${mx}` : t.devs ? `📱 ${t.devs}${mx ? '/' + mx : ''} เครื่อง` : mx ? `ว่าง 0/${mx}` : 'ยังไม่มีเครื่อง'}</small></button>`).join('');
+    $('pickList').querySelectorAll('.pk').forEach((b) => (b.onclick = () => {
+      const tn = b.dataset.t;
+      if (b.dataset.full) { popup('ทีมนี้เต็มแล้ว', `${tn} มีครบ ${mx} เครื่องแล้ว กรุณาเลือกทีมอื่น`, '🚫'); return; }
+      popup(`เข้าร่วม ${tn} ?`, 'ยืนยันว่าเครื่องนี้เป็นของทีมนี้', '👥', () => join(false, { pick: tn }));
+    }));
+  }
+  $('pkNew').onclick = () => {
+    $('tnick').blur();
+    const nick = $('tnick').value.trim();
+    popup(nick ? `สร้างทีม ${nick} ?` : 'สร้างทีมใหม่ ?', nick ? 'ยืนยันสร้างทีมนี้และเข้าร่วม' : 'ระบบจะตั้งชื่อทีมให้ (Team N) ยืนยันสร้างและเข้าร่วม', '✨', () => join(false, { fresh: true, nick }));
+  };
+  $('tnick').onkeydown = (e) => { if (e.key === 'Enter') $('pkNew').click(); };
+  $('nameBox').onsubmit = (e) => {
+    e.preventDefault();
+    const nick = $('nick').value.trim();
+    if (!nick) { popup('กรุณาใส่ชื่อของคุณ', 'ต้องมีชื่อก่อนจึงจะเข้าร่วมเกมได้', '✍️'); return; }
+    $('nick').blur(); join(false, { fresh: true, nick });
+  };
+
+  function tick() {
+    const now = Date.now(), num = $('num'), bar = $('bar');
+    $('net').classList.toggle('show', !!S && !net.up);
+    if (cur.until) { num.textContent = Math.max(0, Math.ceil((cur.until - now) / 1000)); bar.style.setProperty('--p', Math.max(0, (cur.until - now) / S.countdownMs) * 100 + '%'); }
+    else if (cur.lock) {
+      const left = cur.lock - now;
+      num.textContent = left > 0 ? Math.ceil(left / 1000) : '';
+      bar.style.setProperty('--p', Math.max(0, left / S.lockMs) * 100 + '%');
+      if (left <= -300) render();
+    } else { num.textContent = ''; bar.style.setProperty('--p', '0%'); }
+  }
+  setInterval(tick, 100);
+
+  let onYes = null;
+  var info = null;
+  const infoSig = () => `${S.idx}|${S.active ? S.active.name : ''}`;
+  function infoPopup(t, p) { popup(t, p); info = { sig: null }; }
+  function checkInfo() {
+    if (!info || !S || !$('modal').classList.contains('show')) { if (!$('modal').classList.contains('show')) info = null; return; }
+    if (info.sig === null) { if (S.phase !== 'open') info.sig = infoSig(); return; }
+    if (S.phase === 'open' || infoSig() !== info.sig) { $('modal').classList.remove('show'); info = null; }
+  }
+  function popup(t, p, e, yes) {
+    info = null;
+    $('mt').textContent = t; $('mp').textContent = p; $('me').textContent = e || '😅';
+    onYes = yes || null;
+    $('mok').textContent = yes ? 'ยืนยัน' : 'ok';
+    document.querySelector('#modal .btns').classList.toggle('two', !!yes);
+    $('modal').classList.add('show');
+  }
+  function shake() { const z = $('zone'); z.classList.remove('shake'); void z.offsetWidth; z.classList.add('shake'); }
+  $('mok').onclick = () => {
+    $('modal').classList.remove('show');
+    const yes = onYes; onYes = null;
+    if (yes) return yes();
+    if ($('nameBox').classList.contains('show')) $('nick').focus();
+  };
+  $('mno').onclick = () => { onYes = null; $('modal').classList.remove('show'); };
+
+  $('zone').onclick = () => {
+    if (cur.k === 'open') {
+      if (pending) return;
+      pending = true; setTimeout(() => (pending = false), 1500);
+      navigator.vibrate && navigator.vibrate(40);
+      lastBuzz = Math.random().toString(36).slice(2);
+      net.postMessage({ t: 'buzz', req: lastBuzz });
+    } else if (cur.k === 'other') infoPopup('โธ่… กดตอบยังไม่ทันนะ', `${S.active ? S.active.name : OTHER()} ได้สิทธิ์ไปแล้ว`);
+    else if (cur.k === 'locked') shake();
+    else if (cur.k === 'removed' && S && (S.screen === 'lobby' || canLateJoin())) { wasRemoved = false; join(true); }
+  };
+
+  render();
+</script>
+</body>
+</html>

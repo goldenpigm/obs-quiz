@@ -1,0 +1,21 @@
+{
+  "name": "obs-quiz",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Obs Quiz — เกมกดทายรูปแบบแข่งความเร็ว (Cloudflare Worker + Durable Object)",
+  "scripts": {
+    "dev": "wrangler dev --ip 127.0.0.1 --port 8787",
+    "test": "node --test test/",
+    "typecheck": "tsc --noEmit",
+    "deploy": "wrangler deploy",
+    "e2e": "node test/e2e.mjs",
+    "check": "npm run typecheck && npm test"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250101.0",
+    "typescript": "^5.6.0",
+    "wrangler": "^4.0.0",
+    "ws": "^8.18.0"
+  }
+}
