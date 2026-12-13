@@ -152,6 +152,16 @@ assert.equal((await again.waitMsg((m) => m.t === 'joined')).name, 'P5');
 await admin.waitState((s) => s.teams.find((t) => t.name === 'P5')?.online === true, 8000);
 console.log('✔ ต่อใหม่ได้ทีมเดิม และกลับมาออนไลน์');
 
+const scoresBefore = JSON.stringify(admin.state.teams.map((t) => [t.name, t.score]));
+admin.send({ t: 'cmd', cmd: 'finish' });
+const fin = await preview.waitState((s) => s.phase === 'end');
+await players[0].waitState((s) => s.phase === 'end');
+assert.equal(JSON.stringify(fin.teams.map((t) => [t.name, t.score])), scoresBefore, 'จบเกมทันทีต้องไม่เปลี่ยนคะแนน');
+assert.ok(fin.idx < fin.total, 'จบก่อนครบทุกข้อ');
+players[1].send({ t: 'buzz', req: 'f1' });
+assert.notEqual((await players[1].waitMsg((m) => m.req === 'f1')).result, 'ok', 'หลังจบเกมกดตอบไม่ได้');
+console.log('✔ Admin กดจบเกมทันที → Preview และมือถือเข้าสู่ end คะแนนเดิม กดตอบไม่ได้');
+
 admin.send({ t: 'cmd', cmd: 'closeRoom' });
 await players[0].waitMsg((m) => m.t === 'cmd' && m.cmd === 'closeRoom');
 await sleep(200);

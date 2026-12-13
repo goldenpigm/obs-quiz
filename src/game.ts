@@ -188,6 +188,11 @@ export function skip(r: Room, now: number): boolean {
   next(r, now);
   return true;
 }
+export function finish(r: Room): boolean {
+  if (r.screen !== 'game' || r.phase === 'end') return false;
+  r.phase = 'end'; r.active = null; r.flash = null; r.undone = false; r.last = null;
+  return true;
+}
 export function undo(r: Room): boolean {
   if (r.screen !== 'game' || !canUndo(r) || !r.last) return false;
   const l = r.last;
@@ -237,6 +242,7 @@ export function command(r: Room, c: Cmd, now: number, rng: () => number = Math.r
     case 'decline': return decline(r, now);
     case 'skip': return skip(r, now);
     case 'undo': return undo(r);
+    case 'finish': return finish(r);
     case 'toLobby': if (r.screen !== 'game') return false; toLobby(r); return true;
     case 'remove': return removeTeam(r, Number(c.team));
     case 'setCooldown': r.cfg.lockMs = Math.min(3600, Math.max(1, Math.floor(Number(c.sec)) || DEFAULT_LOCK_MS / 1000)) * 1000; return true;

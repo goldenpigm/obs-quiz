@@ -208,6 +208,40 @@ test('จบเกมแล้วย้อนได้ (ย้อนการต
   assert.deepEqual([r.phase, r.idx, r.teams[0].score], ['expired', 0, 0]);
 });
 
+test('จบเกมทันที: ไปหน้า Leader board ทุกช่วงของเกม คะแนนค้างไว้ ไม่มีย้อน และกดซ้ำ/ผิดหน้าไม่ได้', () => {
+  const idle = mk({});
+  assert.equal(G.command(idle, { cmd: 'finish' }, T), false);
+  const phases: Array<(r: ReturnType<typeof started>) => void> = [
+    () => {},
+    (r) => { G.tick(r, T + G.COUNTDOWN_START_MS); },
+    (r) => { G.tick(r, T + G.COUNTDOWN_START_MS); G.buzz(r, 'A', T + G.COUNTDOWN_START_MS + 1); },
+    (r) => { G.tick(r, T + G.COUNTDOWN_START_MS); G.buzz(r, 'A', T + G.COUNTDOWN_START_MS + 1); G.tick(r, T + G.COUNTDOWN_START_MS + 1 + G.ANSWER_MS); },
+    (r) => { G.tick(r, T + G.COUNTDOWN_START_MS); G.buzz(r, 'A', T + G.COUNTDOWN_START_MS + 1); G.accept(r, T + G.COUNTDOWN_START_MS + 2); },
+  ];
+  for (const setup of phases) {
+    const r = started();
+    setup(r);
+    const before = r.teams.map((t) => t.score);
+    assert.ok(G.command(r, { cmd: 'finish' }, T + 99999));
+    assert.deepEqual([r.screen, r.phase, r.active, r.flash, r.last], ['game', 'end', null, null, null]);
+    assert.deepEqual(r.teams.map((t) => t.score), before);
+    assert.equal(G.nextWake(r), null);
+    assert.equal(G.undo(r), false);
+    assert.equal(G.command(r, { cmd: 'finish' }, T + 99999), false);
+    assert.equal(G.buzz(r, 'B', T + 100000), 'late');
+    assert.equal(G.accept(r, T + 100000), false);
+    assert.equal(G.skip(r, T + 100000), false);
+    assert.equal(G.tick(r, T + 200000), false);
+  }
+  const r = started();
+  G.command(r, { cmd: 'finish' }, T);
+  assert.ok(G.command(r, { cmd: 'restart' }, T + 1, seqRng));
+  assert.equal(r.phase, 'countdown');
+  G.command(r, { cmd: 'finish' }, T + 2);
+  assert.ok(G.command(r, { cmd: 'toLobby' }, T + 3));
+  assert.equal(r.screen, 'lobby');
+});
+
 test('กลับห้องรอ: คะแนนล้าง ทีมและเครื่องอยู่ต่อ; เล่นใหม่สลับรูปใหม่', () => {
   const r = started();
   G.buzz(r, 'A', T); G.accept(r, T + 1);

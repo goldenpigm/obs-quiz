@@ -438,7 +438,7 @@
     if (m.screen === 'lobby') { location.replace('/room/' + ROOM); return; }
     const p = S; S = m;
     KIND = m.kind; SOUND = m.sound !== false; W = KIND === 'solo' ? 'ผู้เล่น' : 'ทีม'; WC = KIND === 'solo' ? 'คน' : 'ทีม';
-    order.length = m.total;
+    order.length = m.phase === 'end' ? Math.min(m.idx, m.total) : m.total;
     const joinedNames = syncTeams(m.teams);
     const pp = p ? p.phase : null;
     phase = m.phase; active = m.active ? m.active.i : null; deadline = m.deadline; undone = !!m.undone;

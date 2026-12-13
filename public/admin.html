@@ -196,6 +196,7 @@
   .conn { text-align: center; padding: .55em; border-radius: 12px; background: rgba(255, 255, 255, .07); color: #cfcbf3; font-weight: 800; }
   .conn.on { background: rgba(31, 169, 113, .2); color: #6ff2b6; }
   .ghost.danger { color: #ff9aa5; border-color: rgba(255, 93, 108, .5); }
+  .ghost.finish { font-size: .8rem; padding: .35em .8em; }
   .msg .u { color: var(--yellow); font-family: Consolas, monospace; word-break: break-all; }
   body.mobile .center { min-height: 0; padding-top: 3vh; }
   body.mobile .share .cols { grid-template-columns: 1fr; }
@@ -680,7 +681,7 @@
       .map((r) => { if (r.score !== prev) { rank++; prev = r.score; } return { ...r, rank }; });
     const list = rows.map((r) => `<div class="row"><span><b class="rk">${r.rank}</b>${r.name}</span><b>${r.score} คะแนน</b></div>`).join('');
     return `<div class="grid">
-      <div class="bar"><span class="brand">Obs Quiz · ADMIN</span><span>🏁 จบเกม · ครบ <b>${s.total}</b> ข้อ</span></div>
+      <div class="bar"><span class="brand">Obs Quiz · ADMIN</span><span>🏁 จบเกม · ${s.idx >= s.total ? `ครบ <b>${s.total}</b> ข้อ` : `จบก่อนครบ · ผ่านไป <b>${s.idx}</b> จาก <b>${s.total}</b> ข้อ`}</span></div>
       <div class="panel list">${list}</div>
       <div class="side"><div class="panel"><div class="msg">Preview กำลังแสดง Leader board 🏆</div>
         ${s.canUndo ? `<button class="ghost" id="undo" title="ย้อนการตัดสินล่าสุด (U)">↩ ย้อน: ${s.undoText} (U)</button>` : ''}
@@ -712,6 +713,7 @@
           ${extraHTML(s, true)}
           <button class="ghost" id="skip" ${['open', 'answering', 'expired'].includes(s.phase) ? '' : 'disabled'}>⏭ ข้ามรูปนี้ (S)</button>
           <button class="ghost" id="undo" ${s.canUndo ? '' : 'disabled'} title="ย้อนการตัดสินล่าสุด (U)">↩ ย้อน${s.canUndo ? ': ' + s.undoText : 'การตัดสินล่าสุด'} (U)</button>
+          <button class="ghost danger finish" id="finish" title="จบเกมทันทีและแสดง Leader board บนจอ Preview">🏁 จบเกมทันที → Leader board</button>
         </div>
       </div>
       ${offWarn(s) ? `<div class="warn offwarn">${offWarn(s)}</div>` : ''}
@@ -743,7 +745,8 @@
       };
     };
     sure('restart', `⚠ กดอีกครั้งเพื่อเล่นใหม่ (คะแนนทั้งหมดจะถูกล้าง)`, () => cmd('restart'));
-    sure('toLobby', `⚠ กดอีกครั้งเพื่อกลับห้องรอ`, () => cmd('toLobby'));
+    sure('finish', `⚠ กดอีกครั้งเพื่อจบเกมตอนนี้ (ย้อนกลับไม่ได้)`, () => cmd('finish'));
+    sure('toLobby',`⚠ กดอีกครั้งเพื่อกลับห้องรอ`, () => cmd('toLobby'));
     on('cpAdminL', showInvite);
     on('closeRoom', () => {
       const b = $('closeRoom');
