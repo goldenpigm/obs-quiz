@@ -72,7 +72,7 @@ export function CreateRoom({ cfg, patch, onCreate, onAuthLost }: CreateRoomProps
           <div class="kinds" role="radiogroup" aria-label="รูปแบบการแข่ง">
             {KINDS.map((k) => (
               <button key={k.kind} type="button" class={cls('kind', cfg.kind === k.kind && 'on')} role="radio" aria-checked={cfg.kind === k.kind} onClick={() => patch({ kind: k.kind })}>
-                <span class="ki">{k.icon}</span>
+                <span class="ki" aria-hidden="true">{k.icon}</span>
                 <b>{k.label}</b>
               </button>
             ))}
