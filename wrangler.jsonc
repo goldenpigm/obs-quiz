@@ -3,11 +3,12 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
   "assets": {
-    "directory": "./public",
+    "directory": "./dist",
     "binding": "ASSETS",
     "run_worker_first": true,
     "html_handling": "none"
   },
+  "build": { "command": "npm run build", "watch_dir": "web" },
   "durable_objects": {
     "bindings": [
       { "name": "ROOMS", "class_name": "GameRoom" },

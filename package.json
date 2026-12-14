@@ -3,19 +3,27 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Obs Quiz — เกมกดทายรูปแบบแข่งความเร็ว (Cloudflare Worker + Durable Object)",
+  "description": "Obs Quiz — เกมกดทายรูปแบบแข่งความเร็ว (Cloudflare Worker + Durable Object + Preact)",
   "scripts": {
     "dev": "wrangler dev --ip 127.0.0.1 --port 8787",
+    "build": "vite build",
     "test": "node --test test/",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p web",
     "deploy": "wrangler deploy",
     "e2e": "node test/e2e.mjs",
     "check": "npm run typecheck && npm test"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20250101.0",
+    "@preact/preset-vite": "^2.10.6",
+    "@types/node": "^22.20.8",
     "typescript": "^5.6.0",
+    "vite": "^8.4.2",
     "wrangler": "^4.0.0",
     "ws": "^8.18.0"
+  },
+  "dependencies": {
+    "preact": "^11.3.0",
+    "qrcode-generator": "^2.0.4"
   }
 }
