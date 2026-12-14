@@ -25,6 +25,7 @@ interface View {
   sub?: string;
   lock?: number;
   until?: number;
+  mate?: boolean;
 }
 
 interface Modal {
@@ -94,6 +95,7 @@ function computeView({ S, name, closed, roomFull, up, now, joinedAt, wasRemoved 
       if (S.adminUp === false) return { k: 'wait', ico: '⏸', ttl: 'รอผู้จัดเกมกลับมา', sub: 'ผู้จัดเกมหลุดการเชื่อมต่อ เกมหยุดรอ' };
       return { k: 'open', ico: '🖐', ttl: 'กดเลย!', sub: 'แตะโซนนี้เมื่อรู้คำตอบ' };
     case 'answering':
+      if (mine && S.pressedByYou === false) return { k: 'other', ico: '🙊', ttl: 'เพื่อนในทีมได้สิทธิ์ตอบ', sub: 'รอผลตัดสิน…', mate: true };
       return mine ? { k: 'me', ico: '🎤', ttl: 'ถึงตาคุณแล้ว!', sub: 'ตอบออกเสียงได้เลย', until: S.deadline }
                   : { k: 'other', ico: '🙊', ttl: `${activeName} ได้สิทธิ์ตอบ`, sub: 'รอผลตัดสิน…' };
     case 'expired':
@@ -175,6 +177,7 @@ export function Player() {
     else if (m.t === 'buzzResult' && m.req === lastBuzz.current) {
       pending.current = false;
       if (m.result === 'late') infoPopup('โธ่… กดตอบยังไม่ทันนะ', other + 'กดไปก่อนแล้ว');
+      else if (m.result === 'teammate') infoPopup('เพื่อนในทีมกดไปแล้ว', 'ทีมของคุณได้สิทธิ์ตอบแล้ว รอผลตัดสินนะ');
       else if (m.result === 'locked') shake();
       else if (m.result === 'paused') popup('รอผู้จัดเกมกลับมา', 'ผู้จัดเกมหลุดการเชื่อมต่อ เกมหยุดรอ กดตอบได้เมื่อผู้จัดกลับมา', '⏸');
     }
@@ -233,6 +236,7 @@ export function Player() {
       lastBuzz.current = randomId();
       net.post({ t: 'buzz', req: lastBuzz.current });
     }
+    else if (cur.k === 'other' && cur.mate) infoPopup('เพื่อนในทีมกดไปแล้ว', 'ทีมของคุณได้สิทธิ์ตอบแล้ว รอผลตัดสินนะ');
     else if (cur.k === 'other') infoPopup('โธ่… กดตอบยังไม่ทันนะ', `${S && S.active ? S.active.name : other} ได้สิทธิ์ไปแล้ว`);
     else if (cur.k === 'locked') shake();
     else if (cur.k === 'removed' && S && (S.screen === 'lobby' || canLate)) {

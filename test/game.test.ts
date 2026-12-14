@@ -445,6 +445,48 @@ test('Drive ID ส่งให้ Admin เท่านั้น ไม่ส่
   assert.deepEqual([drive('admin'), drive('player'), drive('preview')], ['folder123', undefined, undefined]);
 });
 
+test('ทีมเดียวกัน: เครื่องที่กดก่อนได้สิทธิ์ เพื่อนในทีมกดซ้ำถูกปฏิเสธ (teammate) ทีมอื่นได้ late', () => {
+  const r = started();
+  assert.equal(G.buzz(r, 'A', T, 'd1'), 'ok');
+  assert.equal(G.buzz(r, 'A', T + 1, 'd1'), 'ok');
+  assert.equal(G.buzz(r, 'A', T + 2, 'd2'), 'teammate');
+  assert.equal(G.buzz(r, 'B', T + 3, 'd3'), 'late');
+  assert.deepEqual([G.isPresser(r, 'd1'), G.isPresser(r, 'd2'), r.deadline], [true, false, T + G.ANSWER_MS]);
+  G.tick(r, T + G.ANSWER_MS);
+  assert.equal(G.buzz(r, 'A', T + G.ANSWER_MS + 1, 'd2'), 'late');
+});
+
+test('ทีมเดียวกัน: ตอบผิดแล้วล็อกทุกเครื่องในทีม, ทีมอื่นกดได้และผู้กดคนใหม่ถูกจำ', () => {
+  const r = started();
+  G.buzz(r, 'A', T, 'd1'); G.decline(r, T + 1);
+  assert.equal(G.buzz(r, 'A', T + 2, 'd1'), 'locked');
+  assert.equal(G.buzz(r, 'A', T + 2, 'd2'), 'locked');
+  assert.equal(G.buzz(r, 'B', T + 3, 'd3'), 'ok');
+  assert.deepEqual([G.isPresser(r, 'd3'), G.isPresser(r, 'd1')], [true, false]);
+});
+
+test('ทีมเดียวกัน: ย้อนการตัดสินแล้วผู้ที่ได้สิทธิ์ยังเป็นเครื่องเดิม และเริ่มข้อใหม่ล้างผู้กด', () => {
+  const r = started();
+  G.buzz(r, 'A', T, 'd1'); G.accept(r, T + 1);
+  G.undo(r);
+  assert.deepEqual([r.active, r.activeDev, G.isPresser(r, 'd1'), G.isPresser(r, 'd2')], [0, 'd1', true, false]);
+  G.accept(r, T + 2);
+  G.tick(r, T + 2 + G.FLASH_MS);
+  assert.deepEqual([r.active, r.activeDev, G.isPresser(r, 'd1')], [null, '', false]);
+  G.buzz(r, 'A', T + 9000, 'd2');
+  assert.deepEqual([G.isPresser(r, 'd2'), G.isPresser(r, 'd1')], [true, false]);
+});
+
+test('ห้องเก่าที่ไม่มีเครื่องที่กดไว้: ไม่จำกัดผู้กด (พฤติกรรมเดิม) จนกว่าจะขึ้นข้อใหม่', () => {
+  const r = started();
+  G.buzz(r, 'A', T, 'd1');
+  const legacy = JSON.parse(JSON.stringify(r));
+  delete legacy.activeDev;
+  const m = G.migrate(legacy);
+  assert.equal(m.activeDev, '');
+  assert.deepEqual([G.isPresser(m, 'd1'), G.isPresser(m, 'd2'), G.buzz(m, 'A', T + 1, 'd2')], [true, true, 'ok']);
+});
+
 test('คะแนน: มุมมอง Admin บอกแต้มที่จะได้ตอนนี้, ผู้เล่นรู้แต้มที่ได้เฉพาะช่วงป้ายผลตัดสิน', () => {
   const r = started();
   const x = { live: none, now: T, previewUp: true, adminUp: true, audio: true, prep: undefined };

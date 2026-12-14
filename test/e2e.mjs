@@ -104,6 +104,20 @@ assert.equal(preview.state.answer, undefined, 'Preview ไม่เห็นเ�
 assert.equal(players[0].state.answer, undefined);
 console.log('✔ แย่งกดพร้อมกัน', N, 'เครื่อง → ผู้ชนะคนเดียว:', winner);
 
+const winnerIdx = Number(winner.slice(1));
+const mate = new Client(CODE, 'player', { dev: 'mate-' + winner });
+await mate.opened;
+mate.send({ t: 'join', name: winner, req: 'jm' });
+await mate.waitMsg((m) => m.t === 'joined' && m.req === 'jm');
+mate.send({ t: 'buzz', req: 'bm' });
+assert.equal((await mate.waitMsg((m) => m.t === 'buzzResult' && m.req === 'bm')).result, 'teammate', 'เพื่อนในทีมกดซ้ำต้องถูกปฏิเสธ');
+await mate.waitState((s) => s.pressedByYou === false);
+await players[winnerIdx].waitState((s) => s.pressedByYou === true);
+assert.equal(players[(winnerIdx + 1) % N].state.pressedByYou, undefined, 'ทีมอื่นไม่ได้รับสถานะผู้กด');
+assert.equal(admin.state.active.name, winner, 'เพื่อนกดซ้ำไม่เปลี่ยนผู้ได้สิทธิ์');
+mate.close();
+console.log('✔ เพื่อนในทีมเดียวกันกดซ้ำไม่ได้ (teammate) · เครื่องที่กดก่อนยังได้สิทธิ์');
+
 const tA = Date.now();
 await admin.waitState((s) => s.phase === 'expired', 8000);
 const exp = Date.now() - tA;

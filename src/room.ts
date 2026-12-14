@@ -105,10 +105,15 @@ export class GameRoom extends DurableObject<Env> {
   private broadcast(now = Date.now(), only?: Role) {
     if (!this.r) return;
     const s = this.scan(now);
-    const cache: Partial<Record<Role, string>> = {};
+    const r = this.r;
+    const views: Partial<Record<Role, Record<string, unknown>>> = {};
+    const texts: Partial<Record<Role, string>> = {};
+    const activeName = r.active !== null ? r.teams[r.active]?.name : undefined;
     for (const { ws, att } of s.socks) {
       if (only && att.role !== only) continue;
-      const msg = (cache[att.role] ??= JSON.stringify(G.view(this.r, att.role, { live: s.live, now, previewUp: s.previewUp, adminUp: s.adminUp, audio: s.audio, prep: s.prep })));
+      const view = (views[att.role] ??= G.view(r, att.role, { live: s.live, now, previewUp: s.previewUp, adminUp: s.adminUp, audio: s.audio, prep: s.prep }) as Record<string, unknown>);
+      const onActiveTeam = att.role === 'player' && activeName !== undefined && att.name === activeName;
+      const msg = onActiveTeam ? JSON.stringify({ ...view, pressedByYou: G.isPresser(r, att.dev) }) : (texts[att.role] ??= JSON.stringify(view));
       try { ws.send(msg); } catch { }
     }
     this.presenceSig = this.sig(s);
@@ -163,7 +168,7 @@ export class GameRoom extends DurableObject<Env> {
         }
       } else if (m.t === 'buzz') {
         const before = r.phase;
-        const result: G.BuzzResult = r.screen === 'game' && !this.scan(now).adminUp ? 'paused' : G.buzz(r, att.name, now);
+        const result: G.BuzzResult = r.screen === 'game' && !this.scan(now).adminUp ? 'paused' : G.buzz(r, att.name, now, att.dev);
         ws.send(JSON.stringify({ t: 'buzzResult', name: att.name, req: str(m.req), result }));
         if (before !== r.phase) changed = true;
       }

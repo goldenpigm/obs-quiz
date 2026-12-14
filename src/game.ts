@@ -13,7 +13,7 @@ export interface Config {
 }
 export interface PoolItem { id: string; answer: string; mode: string }
 export interface Team { name: string; devs: string[]; score: number; coolUntil: number; lockTotal: number }
-export interface Snapshot { kind: 'accept' | 'decline' | 'skip'; idx: number; active: number | null; who: string; scores: number[]; cools: [number, number][]; modeShown: boolean }
+export interface Snapshot { kind: 'accept' | 'decline' | 'skip'; idx: number; active: number | null; activeDev: string; who: string; scores: number[]; cools: [number, number][]; modeShown: boolean }
 export interface Room {
   code: string;
   cfg: Config;
@@ -25,6 +25,7 @@ export interface Room {
   idx: number;
   phase: Phase;
   active: number | null;
+  activeDev: string;
   deadline: number;
   phaseEnd: number;
   undone: boolean;
@@ -68,6 +69,8 @@ export function sanitizeConfig(i: Partial<Config> & Record<string, unknown>): Co
 }
 
 export function migrate(r: Room): Room {
+  if (typeof r.activeDev !== 'string') r.activeDev = '';
+  if (r.last && typeof r.last.activeDev !== 'string') r.last.activeDev = '';
   if (typeof r.modeShown !== 'boolean') r.modeShown = r.screen === 'game' && r.phase !== 'countdown' && r.phase !== 'idle';
   if (r.last && typeof r.last.modeShown !== 'boolean') r.last.modeShown = true;
   if (r.flash && typeof r.flash.pts !== 'number') r.flash.pts = POINTS_NORMAL;
@@ -75,7 +78,7 @@ export function migrate(r: Room): Room {
 }
 
 export function newRoom(code: string, cfg: Config, pool: PoolItem[]): Room {
-  const r: Room = { code, cfg, pool, screen: 'lobby', teams: [], seq: 0, order: [], idx: 0, phase: 'idle', active: null, deadline: 0, phaseEnd: 0, undone: false, last: null, flash: null, modeShown: false, lastActive: 0 };
+  const r: Room = { code, cfg, pool, screen: 'lobby', teams: [], seq: 0, order: [], idx: 0, phase: 'idle', active: null, activeDev: '', deadline: 0, phaseEnd: 0, undone: false, last: null, flash: null, modeShown: false, lastActive: 0 };
   fillFixed(r);
   return r;
 }
@@ -131,18 +134,19 @@ export function join(r: Room, m: JoinMsg, live: ReadonlySet<string>): JoinReply 
   return m.hb ? null : { t: 'joined', req: m.req, name: t.name };
 }
 
-export type BuzzResult = 'ok' | 'late' | 'locked' | 'unknown' | 'paused';
-export function buzz(r: Room, name: string, now: number): BuzzResult {
+export type BuzzResult = 'ok' | 'late' | 'locked' | 'unknown' | 'paused' | 'teammate';
+export const isPresser = (r: Room, dev: string) => r.active !== null && (!r.activeDev || r.activeDev === dev);
+export function buzz(r: Room, name: string, now: number, dev = ''): BuzzResult {
   const i = r.teams.findIndex((t) => t.name === name);
   if (i < 0 || r.screen !== 'game') return 'unknown';
-  if (r.phase === 'answering' && r.active === i) return 'ok';
+  if (r.phase === 'answering' && r.active === i) return isPresser(r, dev) ? 'ok' : 'teammate';
   if (r.phase !== 'open') return 'late';
   if (r.teams[i].coolUntil > now) return 'locked';
-  r.active = i; r.deadline = now + ANSWER_MS; r.phase = 'answering'; r.undone = false;
+  r.active = i; r.activeDev = dev; r.deadline = now + ANSWER_MS; r.phase = 'answering'; r.undone = false;
   return 'ok';
 }
 
-function showQuestion(r: Room) { r.active = null; r.phase = 'open'; r.undone = false; r.flash = null; r.modeShown = false; }
+function showQuestion(r: Room) { r.active = null; r.activeDev = ''; r.phase = 'open'; r.undone = false; r.flash = null; r.modeShown = false; }
 function shuffle(n: number, rng: () => number): number[] {
   const a = Array.from({ length: n }, (_, i) => i);
   for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
@@ -171,7 +175,7 @@ export const pointsFor = (r: Room) => (qOf(r)?.mode && !r.modeShown ? POINTS_BLI
 export const canUndo = (r: Room) => !!r.last && !['answering', 'expired', 'countdown', 'idle'].includes(r.phase);
 export const undoText = (r: Room) => (!r.last ? '' : r.last.kind === 'accept' ? `ตอบถูกของ ${r.last.who}` : r.last.kind === 'decline' ? `ตอบผิดของ ${r.last.who}` : 'ข้ามรูป');
 function snapshot(r: Room, kind: Snapshot['kind']) {
-  r.last = { kind, idx: r.idx, active: r.active, who: r.active !== null ? r.teams[r.active].name : '', scores: r.teams.map((t) => t.score), cools: r.teams.map((t) => [t.coolUntil, t.lockTotal]), modeShown: r.modeShown };
+  r.last = { kind, idx: r.idx, active: r.active, who: r.active !== null ? r.teams[r.active].name : '', scores: r.teams.map((t) => t.score), cools: r.teams.map((t) => [t.coolUntil, t.lockTotal]), modeShown: r.modeShown, activeDev: r.activeDev };
 }
 
 export function accept(r: Room, now: number): boolean {
@@ -191,7 +195,7 @@ export function decline(r: Room, now: number): boolean {
   const t = r.teams[r.active];
   t.lockTotal = r.cfg.lockMs;
   t.coolUntil = now + r.cfg.lockMs;
-  r.active = null; r.phase = 'open';
+  r.active = null; r.activeDev = ''; r.phase = 'open';
   return true;
 }
 export function skip(r: Room, now: number): boolean {
@@ -223,8 +227,8 @@ export function undo(r: Room): boolean {
   r.idx = l.idx;
   if (!sameQ) showQuestion(r);
   r.modeShown = keepRevealed || l.modeShown;
-  if (l.kind === 'skip' && l.active === null) { r.active = null; r.phase = 'open'; }
-  else { r.active = l.active; r.phase = 'expired'; r.undone = true; }
+  if (l.kind === 'skip' && l.active === null) { r.active = null; r.activeDev = ''; r.phase = 'open'; }
+  else { r.active = l.active; r.activeDev = l.activeDev ?? ''; r.phase = 'expired'; r.undone = true; }
   return true;
 }
 export function toLobby(r: Room) {

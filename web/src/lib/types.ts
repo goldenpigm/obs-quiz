@@ -71,13 +71,14 @@ export interface RoomState {
   flash?: { who: string; answer: string; pts?: number } | null;
   gain?: number;
   points?: number;
+  pressedByYou?: boolean;
   at: number;
   deadline: number;
   countAt: number;
   img?: string;
 }
 
-export type BuzzOutcome = 'ok' | 'late' | 'locked' | 'unknown' | 'paused';
+export type BuzzOutcome = 'ok' | 'late' | 'locked' | 'unknown' | 'paused' | 'teammate';
 
 export type ServerMsg =
   | RoomState
