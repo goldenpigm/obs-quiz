@@ -166,6 +166,7 @@ export function Admin() {
       else if (k === 'n') send('decline');
       else if (k === 's') send('skip');
       else if (k === 'u') send('undo');
+      else if (k === 'c') send('revealMode');
       else if (e.key === 'Enter' && state && state.screen === 'lobby') send('start');
     };
     addEventListener('keydown', onKey);

@@ -52,7 +52,16 @@ export function GamePanel({ S, cfg, previewOk, moreOpen, onMoreToggle, cmd, onCo
 
   return (
     <div class={cls('grid', !hasBar && 'nobar')}>
-      {hasBar && <div class="bar gb"><span class="gmode">{label}</span></div>}
+      {hasBar && (
+        <div class="bar gb">
+          <span class="gmode">{label}</span>
+          {S.mode && (
+            <button type="button" class={cls('revealmode', S.modeShown && 'done')} disabled={!S.canRevealMode} title="โชว์หมวดจริงบนจอ Preview (C) — หลังโชว์ ตอบถูกได้ 1 คะแนน" onClick={() => cmd('revealMode')}>
+              {S.modeShown ? '✔ โชว์หมวดบนจอแล้ว' : '👁 โชว์หมวดบนจอ (C)'}
+            </button>
+          )}
+        </div>
+      )}
       <QuestionImage key={S.img ?? ''} base={S.img} previewOk={previewOk} onReloadPreview={() => cmd('reloadImg')} />
       <div class="side">
         <div class="panel answer">
@@ -63,7 +72,7 @@ export function GamePanel({ S, cfg, previewOk, moreOpen, onMoreToggle, cmd, onCo
           <div class="chip">{live ? name : (solo ? 'Player' : 'Team') + ' —'}</div>
           <AnswerNumber S={S} noun={noun} />
           <div class="judge">
-            <button type="button" class="jb yes" disabled={!live} title="ถูก (Y)" onClick={() => cmd('accept')}>✔<span class="lb">ถูก</span></button>
+            <button type="button" class="jb yes" disabled={!live} title="ถูก (Y)" onClick={() => cmd('accept')}>✔<span class="lb">ถูก +{S.points ?? 1}</span></button>
             <button type="button" class="jb no" disabled={!live} title="ผิด (N)" onClick={() => cmd('decline')}>✘<span class="lb">ผิด</span></button>
           </div>
           <LockList S={S} />

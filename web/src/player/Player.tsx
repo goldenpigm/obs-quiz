@@ -100,7 +100,7 @@ function computeView({ S, name, closed, roomFull, up, now, joinedAt, wasRemoved 
       return mine ? { k: 'exp', ico: '⏰', ttl: 'หมดเวลา', sub: 'รอผู้ตัดสินนะ' }
                   : { k: 'other', ico: '⏰', ttl: `${activeName} หมดเวลาตอบ`, sub: 'รอผลตัดสิน…' };
     case 'flash':
-      return mine ? { k: 'win', ico: '🎉', ttl: 'ตอบถูก! +1 คะแนน', sub: 'รอข้อต่อไป' }
+      return mine ? { k: 'win', ico: '🎉', ttl: `ตอบถูก! +${S.gain || 1} คะแนน`, sub: 'รอข้อต่อไป' }
                   : { k: 'other', ico: '✅', ttl: `${activeName} ตอบถูก`, sub: 'รอข้อต่อไป…' };
     case 'end': return { k: 'end', ico: '🏁', ttl: 'จบเกม', sub: `คุณได้ ${me.score || 0} คะแนน — ดู Leader board บนจอ` };
     default: return { k: 'wait', ico: '⏳', ttl: 'รอสักครู่…', sub: '' };

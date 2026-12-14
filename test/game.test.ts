@@ -132,7 +132,7 @@ test('หมดเวลาตอบ 5 วินาที → expired (Admin ย
   assert.equal(r.phase, 'expired');
   assert.equal(G.buzz(r, 'B', T + 6000), 'late');
   assert.ok(G.accept(r, T + 7000));
-  assert.equal(r.teams[0].score, 1);
+  assert.equal(r.teams[0].score, G.POINTS_BLIND);
 });
 
 test('ตอบผิด: ทีมนั้นถูกล็อกตาม lockMs, ทีมอื่นกดได้, ล็อกหมดแล้วกดได้ใหม่', () => {
@@ -149,14 +149,14 @@ test('ตอบผิด: ทีมนั้นถูกล็อกตาม lo
   assert.equal(r.teams[0].lockTotal, 15000);
 });
 
-test('ตอบถูก: +1 คะแนน, ป้ายผลตัดสิน 2.4 วินาที แล้วขึ้นรูปถัดไป, ครบทุกรูป = จบเกม', () => {
+test('ตอบถูก: ได้คะแนน, ป้ายผลตัดสิน 2.4 วินาที แล้วขึ้นรูปถัดไป, ครบทุกรูป = จบเกม', () => {
   const r = started({}, 2);
   G.buzz(r, 'B', T);
   assert.ok(G.accept(r, T + 100));
-  assert.deepEqual([r.phase, r.flash], ['flash', { who: 'B', answer: 'ans0' }]);
+  assert.deepEqual([r.phase, r.flash], ['flash', { who: 'B', answer: 'ans0', pts: 2 }]);
   assert.equal(G.nextWake(r), T + 100 + G.FLASH_MS);
   G.tick(r, T + 100 + G.FLASH_MS);
-  assert.deepEqual([r.phase, r.idx, r.active, r.teams[1].score], ['open', 1, null, 1]);
+  assert.deepEqual([r.phase, r.idx, r.active, r.teams[1].score], ['open', 1, null, 2]);
   G.buzz(r, 'C', T + 5000); G.accept(r, T + 5100);
   G.tick(r, T + 5100 + G.FLASH_MS);
   assert.equal(r.phase, 'end');
@@ -296,6 +296,106 @@ test('มุมมองของแต่ละบทบาท: มือถื
   G.join(lobby, { name: 'Team 1', dev: 'x' }, none);
   const lv = G.view(lobby, 'player', { ...x, live: live('x') }) as { fixed: boolean; teams: { name: string; devs: number }[]; prep?: unknown };
   assert.deepEqual([lv.fixed, lv.teams.map((t) => t.devs), 'prep' in lv && lv.prep !== undefined], [true, [1, 0], false]);
+});
+
+test('หมวด: Preview ไม่ได้รับหมวดจริงจนกว่า Admin กดโชว์, ข้อใหม่ซ่อนอีกครั้ง, ตอบถูกแล้วโชว์เอง', () => {
+  const r = started();
+  const x = { live: none, now: T, previewUp: true, adminUp: true, audio: true, prep: undefined };
+  const pv = () => G.view(r, 'preview', x) as { mode: string; modeHidden: boolean };
+  const av = () => G.view(r, 'admin', x) as { mode: string; modeShown: boolean; canRevealMode: boolean };
+  assert.deepEqual([pv().mode, pv().modeHidden], ['', true]);
+  assert.deepEqual([av().mode, av().modeShown, av().canRevealMode], ['A', false, true]);
+  assert.ok(G.command(r, { cmd: 'revealMode' }, T));
+  assert.deepEqual([pv().mode, pv().modeHidden], ['A', false]);
+  assert.deepEqual([av().modeShown, av().canRevealMode], [true, false]);
+  assert.equal(G.command(r, { cmd: 'revealMode' }, T), false);
+  G.skip(r, T);
+  assert.deepEqual([pv().mode, pv().modeHidden], ['', true]);
+  G.buzz(r, 'A', T); G.accept(r, T + 1);
+  assert.deepEqual([r.phase, pv().mode, pv().modeHidden], ['flash', 'B', false]);
+});
+
+test('หมวด: โชว์ได้เฉพาะตอนมีโจทย์และข้อนั้นมีหมวด; เริ่มใหม่/กลับห้องรอซ่อนอีกครั้ง', () => {
+  const lobby = mk({ custom: true });
+  assert.equal(G.command(lobby, { cmd: 'revealMode' }, T), false);
+  const r = mk({ custom: true });
+  G.join(r, { fresh: true, nick: 'A', dev: 'dA' }, none);
+  G.command(r, { cmd: 'start' }, 1000, seqRng);
+  assert.equal(G.command(r, { cmd: 'revealMode' }, 1000), false);
+  G.tick(r, 1000 + G.COUNTDOWN_START_MS);
+  assert.ok(G.command(r, { cmd: 'revealMode' }, T));
+  G.command(r, { cmd: 'restart' }, T, seqRng);
+  assert.equal(r.modeShown, false);
+  G.tick(r, T + G.COUNTDOWN_START_MS);
+  G.command(r, { cmd: 'revealMode' }, T);
+  G.command(r, { cmd: 'toLobby' }, T);
+  assert.equal(r.modeShown, false);
+  const plain = G.newRoom('ABCD', G.sanitizeConfig({ kind: 'team', custom: true }), [{ id: 'p', answer: 'x', mode: '' }]);
+  G.join(plain, { fresh: true, nick: 'A', dev: 'dA' }, none);
+  G.command(plain, { cmd: 'start' }, 1000, seqRng);
+  G.tick(plain, 1000 + G.COUNTDOWN_START_MS);
+  assert.equal(G.command(plain, { cmd: 'revealMode' }, T), false);
+  const v = G.view(plain, 'preview', { live: none, now: T, previewUp: true, adminUp: true, audio: true, prep: undefined }) as { modeHidden: boolean };
+  assert.equal(v.modeHidden, false);
+});
+
+test('คะแนน: ตอบถูกก่อนโชว์หมวด = 2, หลังโชว์หมวด = 1 (โชว์ระหว่างมีคนกดตอบอยู่ก็นับว่าโชว์แล้ว)', () => {
+  const r = started();
+  G.buzz(r, 'A', T); G.accept(r, T + 1);
+  assert.deepEqual([r.teams[0].score, r.flash?.pts], [2, 2]);
+  G.tick(r, T + 1 + G.FLASH_MS);
+  G.command(r, { cmd: 'revealMode' }, T + 5000);
+  G.buzz(r, 'B', T + 5001); G.accept(r, T + 5002);
+  assert.deepEqual([r.teams[1].score, r.flash?.pts], [1, 1]);
+  G.tick(r, T + 5002 + G.FLASH_MS);
+  G.buzz(r, 'C', T + 9000);
+  G.command(r, { cmd: 'revealMode' }, T + 9001);
+  G.accept(r, T + 9002);
+  assert.equal(r.teams[2].score, 1);
+});
+
+test('คะแนน: ตอบผิดแล้วทีมอื่นตอบถูกก่อนโชว์หมวดยังได้ 2; ข้อที่ไม่มีหมวดได้ 1 เสมอ', () => {
+  const r = started();
+  G.buzz(r, 'A', T); G.decline(r, T + 1);
+  G.buzz(r, 'B', T + 2); G.accept(r, T + 3);
+  assert.deepEqual(r.teams.map((t) => t.score), [0, 2, 0]);
+  const plain = G.newRoom('ABCD', G.sanitizeConfig({ kind: 'team', custom: true }), [{ id: 'p', answer: 'x', mode: '' }]);
+  G.join(plain, { fresh: true, nick: 'A', dev: 'dA' }, none);
+  G.command(plain, { cmd: 'start' }, 1000, seqRng);
+  G.tick(plain, 1000 + G.COUNTDOWN_START_MS);
+  G.buzz(plain, 'A', T); G.accept(plain, T + 1);
+  assert.equal(plain.teams[0].score, 1);
+});
+
+test('คะแนน: ย้อนการตัดสินคืนคะแนนและสถานะหมวด แล้วตัดสินใหม่ได้แต้มเท่าเดิม', () => {
+  const r = started();
+  G.buzz(r, 'A', T); G.accept(r, T + 1);
+  assert.equal(r.modeShown, true);
+  assert.ok(G.undo(r));
+  assert.deepEqual([r.teams[0].score, r.modeShown, r.phase], [0, false, 'expired']);
+  G.accept(r, T + 2);
+  assert.equal(r.teams[0].score, 2);
+  G.tick(r, T + 2 + G.FLASH_MS);
+  G.command(r, { cmd: 'revealMode' }, T + 5000);
+  G.buzz(r, 'B', T + 5001); G.accept(r, T + 5002);
+  assert.ok(G.undo(r));
+  assert.deepEqual([r.teams[1].score, r.modeShown], [0, true]);
+  G.accept(r, T + 5003);
+  assert.equal(r.teams[1].score, 1);
+  G.tick(r, T + 5003 + G.FLASH_MS);
+  assert.ok(G.skip(r, T + 9000));
+  assert.ok(G.undo(r));
+  assert.equal(r.modeShown, false);
+});
+
+test('คะแนน: มุมมอง Admin บอกแต้มที่จะได้ตอนนี้, ผู้เล่นรู้แต้มที่ได้เฉพาะช่วงป้ายผลตัดสิน', () => {
+  const r = started();
+  const x = { live: none, now: T, previewUp: true, adminUp: true, audio: true, prep: undefined };
+  assert.equal((G.view(r, 'admin', x) as { points: number }).points, 2);
+  assert.equal((G.view(r, 'player', x) as { gain: number }).gain, 0);
+  G.buzz(r, 'A', T); G.accept(r, T + 1);
+  assert.equal((G.view(r, 'player', x) as { gain: number }).gain, 2);
+  assert.equal((G.view(r, 'admin', x) as { points: number }).points, 1);
 });
 
 test('เวลาส่งเป็น "อีกกี่มิลลิวินาที" ไม่ใช่เวลาเต็ม', () => {

@@ -11,8 +11,16 @@ import { usePicture } from './usePicture.ts';
 
 const ROOM = roomFromPath('game', '{4}');
 const MODE_ICON: Record<string, string> = { 'สถานที่': '📍', 'สิ่งของ': '📦' };
+const HIDDEN_MODE_TEXT = '🏷️ ????';
 const TOAST_MS = 2200;
 const AUDIO_REPORT_MS = 500;
+
+interface QuestionMode {
+  mode: string;
+  hidden: boolean;
+}
+
+const modeOf = (m: RoomState): QuestionMode => ({ mode: m.mode || '', hidden: !!m.modeHidden });
 
 interface Toast {
   msg: string;
@@ -40,7 +48,7 @@ export function Game() {
   const [closed, setClosed] = useState(false);
   const [offline, setOffline] = useState(false);
   const [toast, setToast] = useState<Toast>({ msg: '', good: false, show: false });
-  const [question, setQuestion] = useState<{ mode: string } | null>(null);
+  const [question, setQuestion] = useState<QuestionMode | null>(null);
 
   const prev = useRef<RoomState | null>(null);
   const shownQ = useRef('');
@@ -108,10 +116,13 @@ export function Game() {
       if (m.imgId) void ImgCache.store(m.imgId);
     } else if (phase !== 'end' && m.imgId && `${m.idx}|${m.imgId}` !== shownQ.current) {
       shownQ.current = `${m.idx}|${m.imgId}`;
-      setQuestion({ mode: m.mode || '' });
+      setQuestion(modeOf(m));
       picture.show(m.imgId);
       if (pp === 'countdown') play('go');
       else if (pp !== null && m.idx > 0) play('pop');
+    } else if (phase !== 'end' && m.imgId) {
+      const next = modeOf(m);
+      setQuestion((q) => (q && q.mode === next.mode && q.hidden === next.hidden ? q : next));
     }
     if (m.nextId) void ImgCache.store(m.nextId);
 
@@ -158,7 +169,7 @@ export function Game() {
   const unit = solo ? 'คน' : 'ทีม';
   const who = active !== null && S?.teams[active] ? S.teams[active].name : '';
   const questions = S ? (phase === 'end' ? Math.min(S.idx, S.total) : S.total) : 0;
-  const modeText = question && question.mode ? `${MODE_ICON[question.mode] || '🏷️'} ${question.mode}` : '';
+  const modeText = !question ? '' : question.hidden ? HIDDEN_MODE_TEXT : question.mode ? `${MODE_ICON[question.mode] || '🏷️'} ${question.mode}` : '';
 
   let pillClass = '';
   let pillText = '';
@@ -172,7 +183,7 @@ export function Game() {
     <>
       <div class="stage" ref={stage}>
         <div class="left">
-          <div class="bar" style={{ display: question && !question.mode ? 'none' : '' }}>
+          <div class="bar" style={{ display: question && !question.mode && !question.hidden ? 'none' : '' }}>
             <span class="mode" ref={modeRef}>{modeText || null}</span>
           </div>
           <div class={cls('imgbox', picture.loading && 'loading')}>
@@ -197,7 +208,7 @@ export function Game() {
         <div class="flash show">
           <div class="box">
             ✅ ถูกต้อง!
-            <small>{S.flash.who}</small>
+            <small>{S.flash.who} · +{S.flash.pts ?? 1} คะแนน</small>
             <small>เฉลย: {S.flash.answer}</small>
           </div>
         </div>

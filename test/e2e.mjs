@@ -76,6 +76,17 @@ const dt = Date.now() - t0;
 assert.ok(dt > 1500 && dt < 4500, 'นับถอยหลังเริ่มเกมราว 3 วินาที (วัดได้ ' + dt + ' ms)');
 console.log('✔ เริ่มเกม นับ 3-2-1 แล้วเปิดรูปแรก', dt, 'ms');
 
+const hidden = await preview.waitState((s) => s.phase === 'open');
+assert.equal(hidden.modeHidden, true, 'Preview ซ่อนหมวดไว้ก่อน');
+assert.equal(hidden.mode, '', 'Preview ไม่ได้รับชื่อหมวดจริง');
+assert.equal(players[0].state.mode, undefined, 'มือถือไม่ได้รับหมวด');
+const adminMode = (await admin.waitState((s) => s.phase === 'open' && s.canRevealMode === true)).mode;
+assert.ok(adminMode.length > 0, 'Admin เห็นหมวดจริง');
+admin.send({ t: 'cmd', cmd: 'revealMode' });
+const shown = await preview.waitState((s) => s.modeHidden === false);
+assert.equal(shown.mode, adminMode, 'Admin กดโชว์ → Preview ได้หมวดจริง');
+console.log('✔ หมวดบน Preview เป็น ???? จนกว่า Admin กดโชว์', adminMode);
+
 players.forEach((p, i) => p.send({ t: 'buzz', req: 'b' + i }));
 const results = await Promise.all(players.map((p, i) => p.waitMsg((m) => m.t === 'buzzResult' && m.req === 'b' + i)));
 const oks = results.filter((m) => m.result === 'ok');
@@ -101,10 +112,13 @@ admin.send({ t: 'cmd', cmd: 'accept' });
 const fl = await preview.waitState((s) => s.phase === 'flash');
 assert.equal(fl.flash.who, winner);
 assert.ok(fl.flash.answer);
-assert.equal(fl.teams.find((t) => t.name === winner).score, 1);
+assert.equal(fl.teams.find((t) => t.name === winner).score, 1, 'โชว์หมวดแล้วก่อนตอบถูก = 1 คะแนน');
+assert.equal(fl.flash.pts, 1);
+const pl = players.find((p) => p.state && p.state.teams.some((t) => t.name === winner));
+assert.equal((await pl.waitState((s) => s.phase === 'flash')).gain, 1, 'มือถือรู้แต้มที่ได้ตอนป้ายผลตัดสิน');
 const tF = Date.now();
 await preview.waitState((s) => s.phase === 'open' && s.idx === 1, 6000);
-console.log('✔ ตอบถูก +1 → ขึ้นรูปถัดไปเอง', Date.now() - tF, 'ms');
+console.log('✔ ตอบถูกหลังโชว์หมวด +1 → ขึ้นรูปถัดไปเอง', Date.now() - tF, 'ms');
 
 players.forEach((p, i) => p.send({ t: 'buzz', req: 'c' + i }));
 const res2 = await Promise.all(players.map((p, i) => p.waitMsg((m) => m.t === 'buzzResult' && m.req === 'c' + i)));
@@ -117,8 +131,10 @@ players[lockedIdx].send({ t: 'buzz', req: 'd1' });
 assert.equal((await players[lockedIdx].waitMsg((m) => m.req === 'd1')).result, 'locked');
 console.log('✔ ตอบผิด → ทีมนั้นถูกล็อก กดซ้ำได้ result=locked', lk.teams.find((t) => t.name === w2).coolIn, 'ms เหลือ');
 admin.send({ t: 'cmd', cmd: 'undo' });
-await admin.waitState((s) => s.phase === 'expired' && s.undone === true);
-console.log('✔ ย้อนการตัดสิน');
+const undone = await admin.waitState((s) => s.phase === 'expired' && s.undone === true);
+assert.equal(undone.modeShown, false, 'ข้อใหม่ยังไม่โชว์หมวด');
+assert.equal(undone.points, 2, 'ตอบถูกก่อนโชว์หมวด = 2 คะแนน');
+console.log('✔ ย้อนการตัดสิน · ข้อที่ยังไม่โชว์หมวดได้ 2 คะแนน');
 
 const phaseBefore = admin.state.phase, idxBefore = admin.state.idx;
 const nReload = () => preview.msgs.filter((m) => m.t === 'cmd' && m.cmd === 'reloadImg').length;

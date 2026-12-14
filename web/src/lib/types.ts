@@ -60,12 +60,17 @@ export interface RoomState {
   audio?: boolean;
   hasMode?: boolean;
   mode?: string;
+  modeHidden?: boolean;
+  modeShown?: boolean;
+  canRevealMode?: boolean;
   imgId?: string;
   nextId?: string;
   answer?: string;
   canUndo?: boolean;
   undoText?: string;
-  flash?: { who: string; answer: string } | null;
+  flash?: { who: string; answer: string; pts?: number } | null;
+  gain?: number;
+  points?: number;
   at: number;
   deadline: number;
   countAt: number;
