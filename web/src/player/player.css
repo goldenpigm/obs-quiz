@@ -30,7 +30,8 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; }
 .pick .pl::-webkit-scrollbar { display: none; }
 .pick input { flex: none; width: 100%; padding: .8em 1em; border-radius: 18px; border: 3px solid transparent; background: #fff; color: #1b1340; font: 800 1.4rem/1.2 inherit; font-family: inherit; text-align: center; outline: none; }
 .pick input:focus { border-color: var(--purple2); }
-.pick input::placeholder { color: #9a95bf; font-weight: 600; }
+.pick input::placeholder { color: #6b6696; font-weight: 600; }
+.sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
 .pk { display: flex; align-items: center; justify-content: space-between; gap: .6em; padding: .7em 1em; border-radius: 16px; background: rgba(255, 255, 255, .12); border: 1px solid rgba(255, 255, 255, .18); font-weight: 800; font-size: 1.2rem; text-align: left; }
 .pk small { color: #cfcbf3; font-weight: 600; font-size: .8rem; white-space: nowrap; }
 .pk:active { background: rgba(255, 255, 255, .22); }

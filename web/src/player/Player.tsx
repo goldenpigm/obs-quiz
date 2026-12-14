@@ -134,6 +134,7 @@ export function Player() {
   const pointRef = useRef<HTMLElement>(null);
   const teamNickRef = useRef<HTMLInputElement>(null);
   const nickRef = useRef<HTMLInputElement>(null);
+  const okRef = useRef<HTMLButtonElement>(null);
 
   const net = useNet(ROOM, 'player', { onMessage, onStatus }, DEV);
 
@@ -216,6 +217,10 @@ export function Player() {
   useEffect(() => {
     if (closed) net.close();
   }, [closed]);
+
+  useEffect(() => {
+    if (modal) okRef.current?.focus();
+  }, [modal]);
 
   useEffect(() => {
     if (autoJoin && Date.now() - lastAuto.current > AUTO_JOIN_GAP_MS) {
@@ -304,7 +309,7 @@ export function Player() {
 
   return (
     <div class="phone">
-      <div class={cls('net', !!S && !closed && !net.up && 'show')}>📡 ขาดการเชื่อมต่อ กำลังต่อใหม่…</div>
+      <div class={cls('net', !!S && !closed && !net.up && 'show')} role="status">📡 ขาดการเชื่อมต่อ กำลังต่อใหม่…</div>
       <div class="head" style={{ display: showHead ? '' : 'none' }}>
         <div class="team">{name || (solo ? '—' : 'Team —')}</div>
         <div class="point">Point <b ref={pointRef}>{score}</b></div>
@@ -347,21 +352,22 @@ export function Player() {
       </form>
 
       <button ref={zoneRef} class={cls('zone', cur.k, choosing && !autoJoin && 'hide')} type="button" onClick={onZone}>
-        <div class="ico">{cur.ico}</div>
+        <div class="ico" aria-hidden="true">{cur.ico}</div>
         <div class="ttl">{cur.ttl}</div>
         <div class="num">{num || null}</div>
         <div class="sub">{cur.sub || ''}</div>
-        <i class="bar" style={cssVars({ '--p': barP })} />
+        <i class="bar" aria-hidden="true" style={cssVars({ '--p': barP })} />
       </button>
+      <div class="sr" aria-live="polite">{choosing && !autoJoin ? '' : cur.sub ? `${cur.ttl} ${cur.sub}` : cur.ttl}</div>
 
-      <div class={cls('modal', !!modal && 'show')}>
+      <div class={cls('modal', !!modal && 'show')} role="dialog" aria-modal="true" aria-labelledby="mdl-t" aria-describedby="mdl-p">
         <div class="card">
-          <div class="e">{modal?.emoji ?? '😅'}</div>
-          <h2>{modal?.title}</h2>
-          <p>{modal?.text}</p>
+          <div class="e" aria-hidden="true">{modal?.emoji ?? '😅'}</div>
+          <h2 id="mdl-t">{modal?.title}</h2>
+          <p id="mdl-p">{modal?.text}</p>
           <div class={cls('btns', !!modal?.yes && 'two')}>
             <button class="ghost" type="button" onClick={() => setModal(null)}>ยกเลิก</button>
-            <button type="button" onClick={onModalOk}>{modal?.yes ? 'ยืนยัน' : 'ok'}</button>
+            <button ref={okRef} type="button" onClick={onModalOk}>{modal?.yes ? 'ยืนยัน' : 'ok'}</button>
           </div>
         </div>
       </div>
