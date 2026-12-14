@@ -23,7 +23,13 @@ export class GameRoom extends DurableObject<Env> {
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
     ctx.blockConcurrencyWhile(async () => {
       const [meta, pool] = await Promise.all([ctx.storage.get<Meta>('meta'), ctx.storage.get<G.PoolItem[]>('pool')]);
-      if (meta && pool) { this.r = G.migrate({ ...meta, pool }); this.r.lastActive ||= Date.now(); this.savedActive = this.r.lastActive; }
+      if (meta && pool) {
+        const hadKey = typeof meta.pk === 'string';
+        this.r = G.migrate({ ...meta, pool });
+        this.r.lastActive ||= Date.now();
+        this.savedActive = this.r.lastActive;
+        if (!hadKey) await this.save();
+      }
     });
   }
 
@@ -68,6 +74,7 @@ export class GameRoom extends DurableObject<Env> {
       const pair = new WebSocketPair();
       const [client, server] = [pair[0], pair[1]];
       this.ctx.acceptWebSocket(server);
+      if (role === 'preview' && !G.keyOk(this.r, q.get('k'))) { server.send(JSON.stringify({ t: 'denied' })); server.close(1008, 'bad key'); return new Response(null, { status: 101, webSocket: client }); }
       const dev = String(q.get('dev') ?? '').replace(/[^\w-]/g, '').slice(0, 40);
       if (role === 'player') {
         const others = this.ctx.getWebSockets().filter((w) => { const a = w.deserializeAttachment() as Att | null; return !!a && a.role === 'player' && a.dev !== dev; }).length;

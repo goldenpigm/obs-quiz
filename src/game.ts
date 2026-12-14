@@ -32,6 +32,7 @@ export interface Room {
   last: Snapshot | null;
   flash: { who: string; answer: string; pts: number } | null;
   modeShown: boolean;
+  pk: string;
   lastActive: number;
 }
 
@@ -68,7 +69,17 @@ export function sanitizeConfig(i: Partial<Config> & Record<string, unknown>): Co
   };
 }
 
+const PREVIEW_KEY_BYTES = 16;
+export const makeKey = () => Array.from(crypto.getRandomValues(new Uint8Array(PREVIEW_KEY_BYTES)), (b) => b.toString(16).padStart(2, '0')).join('');
+export function keyOk(r: Room, given: unknown): boolean {
+  if (typeof given !== 'string' || !r.pk || given.length !== r.pk.length) return false;
+  let diff = 0;
+  for (let i = 0; i < r.pk.length; i++) diff |= r.pk.charCodeAt(i) ^ given.charCodeAt(i);
+  return diff === 0;
+}
+
 export function migrate(r: Room): Room {
+  if (typeof r.pk !== 'string' || r.pk.length !== PREVIEW_KEY_BYTES * 2) r.pk = makeKey();
   if (typeof r.activeDev !== 'string') r.activeDev = '';
   if (r.last && typeof r.last.activeDev !== 'string') r.last.activeDev = '';
   if (typeof r.modeShown !== 'boolean') r.modeShown = r.screen === 'game' && r.phase !== 'countdown' && r.phase !== 'idle';
@@ -78,7 +89,7 @@ export function migrate(r: Room): Room {
 }
 
 export function newRoom(code: string, cfg: Config, pool: PoolItem[]): Room {
-  const r: Room = { code, cfg, pool, screen: 'lobby', teams: [], seq: 0, order: [], idx: 0, phase: 'idle', active: null, activeDev: '', deadline: 0, phaseEnd: 0, undone: false, last: null, flash: null, modeShown: false, lastActive: 0 };
+  const r: Room = { code, cfg, pool, screen: 'lobby', teams: [], seq: 0, order: [], idx: 0, phase: 'idle', active: null, activeDev: '', deadline: 0, phaseEnd: 0, undone: false, last: null, flash: null, modeShown: false, pk: makeKey(), lastActive: 0 };
   fillFixed(r);
   return r;
 }
@@ -287,6 +298,7 @@ export function view(r: Room, role: Role, x: ViewExtra) {
   const base = {
     t: 'state' as const, screen: r.screen, kind: cfg.kind, custom: cfg.custom, fixed: isFixed(cfg), max: cfg.max, late: cfg.late, sound: cfg.sound,
     lockMs: cfg.lockMs, countdownMs: ANSWER_MS, previewUp: x.previewUp, adminUp: x.adminUp, drive: role === 'admin' ? cfg.driveId : undefined,
+    pk: role === 'admin' ? r.pk : undefined,
   };
   if (r.screen === 'lobby') {
     const cats = new Map<string, number>();
@@ -312,5 +324,5 @@ export function view(r: Room, role: Role, x: ViewExtra) {
   const realMode = q?.mode ?? '';
   const withQ = { ...common, hasMode: modes, imgId: q?.id ?? '', nextId: r.order[r.idx + 1] !== undefined ? r.pool[r.order[r.idx + 1]]?.id ?? '' : '' };
   if (role === 'preview') return { ...withQ, mode: r.modeShown ? realMode : '', modeHidden: !!realMode && !r.modeShown, flash: r.phase === 'flash' ? r.flash : null };
-  return { ...withQ, mode: realMode, modeShown: r.modeShown, canRevealMode: canRevealMode(r), points: pointsFor(r), answer: q?.answer ?? '', canUndo: canUndo(r), undoText: undoText(r), flash: r.phase === 'flash' ? r.flash : null };
+  return { ...withQ, mode: realMode, modeShown: r.modeShown, canRevealMode: canRevealMode(r), points: r.phase === 'flash' && r.flash ? r.flash.pts : pointsFor(r), answer: q?.answer ?? '', canUndo: canUndo(r), undoText: undoText(r), flash: r.phase === 'flash' ? r.flash : null };
 }

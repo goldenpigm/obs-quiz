@@ -23,12 +23,14 @@ export function ShareRoom({ room, cfg, S, previewOk, onGo, onCancel, onNewRoom }
   const noun = solo ? 'ผู้เล่น' : 'ทีม';
   const teamCount = S && S.teams ? S.teams.length : 0;
   const [armed, confirmNew] = useConfirm(onNewRoom, NEW_ROOM_CONFIRM_MS);
-  const preview = previewUrl(room);
+  const keyReady = !!(S && S.pk);
+  const preview = keyReady ? previewUrl(room, S!.pk!) : '';
   const admin = adminUrl(room);
   const drive = cfg.drive;
 
   function openPreview(e: Event) {
     e.preventDefault();
+    if (!keyReady) return;
     const w = window.open(preview, 'wordrush-preview-' + room);
     setBlocked(!w);
     if (w) w.focus();
@@ -60,10 +62,10 @@ export function ShareRoom({ room, cfg, S, previewOk, onGo, onCancel, onNewRoom }
           <div class="info">
             <h3>ลิงก์หน้า Preview</h3>
             <div class="urlrow">
-              <input readOnly value={preview} aria-label="ลิงก์หน้า Preview" onFocus={(e) => e.currentTarget.select()} />
-              <CopyButton text={preview}>📋 คัดลอก</CopyButton>
+              <input readOnly value={preview} placeholder="กำลังเตรียมลิงก์…" aria-label="ลิงก์หน้า Preview" onFocus={(e) => e.currentTarget.select()} />
+              {keyReady && <CopyButton text={preview}>📋 คัดลอก</CopyButton>}
             </div>
-            <a class="ghost lnk" target="_blank" rel="noopener" href={preview} onClick={openPreview}>🖥 เปิดหน้า Preview ในแท็บใหม่</a>
+            <a class="ghost lnk" target="_blank" rel="noopener" href={preview || undefined} onClick={openPreview}>🖥 เปิดหน้า Preview ในแท็บใหม่</a>
             <ol class="steps">
               <li>เปิดลิงก์นี้บนจอใหญ่ (โปรเจกเตอร์ / ทีวี)</li>
               <li>จอนั้นจะแสดง QR ให้ผู้เล่นสแกนเข้าร่วมห้อง</li>

@@ -528,7 +528,7 @@ test('คะแนน: มุมมอง Admin บอกแต้มที่�
   assert.equal((G.view(r, 'player', x) as { gain: number }).gain, 0);
   G.buzz(r, 'A', T); G.accept(r, T + 1);
   assert.equal((G.view(r, 'player', x) as { gain: number }).gain, 2);
-  assert.equal((G.view(r, 'admin', x) as { points: number }).points, 1);
+  assert.equal((G.view(r, 'admin', x) as { points: number }).points, 2);
 });
 
 test('เวลาส่งเป็น "อีกกี่มิลลิวินาที" ไม่ใช่เวลาเต็ม', () => {
@@ -551,4 +551,49 @@ test('ห้องเต็ม: แข่งทีมสูงสุด 50 ท�
   for (let i = 0; i < G.MAX_PLAYER_DEVICES; i++) G.join(s, { fresh: true, nick: 'P' + i, dev: 'p' + i }, none);
   assert.equal(s.teams.length, G.MAX_PLAYER_DEVICES);
   assert.equal((G.join(s, { fresh: true, nick: 'late', dev: 'pz' }, none) as { t: string }).t, 'roomfull');
+});
+
+test('โทเคน Preview: สุ่มต่อห้อง, เทียบตรงตัวเท่านั้น, ส่งให้ Admin คนเดียว', () => {
+  const a = mk(), b = mk();
+  assert.match(a.pk, /^[0-9a-f]{32}$/);
+  assert.notEqual(a.pk, b.pk);
+  assert.deepEqual([G.keyOk(a, a.pk), G.keyOk(a, b.pk), G.keyOk(a, ''), G.keyOk(a, undefined), G.keyOk(a, null), G.keyOk(a, a.pk + '0'), G.keyOk(a, a.pk.slice(1))], [true, false, false, false, false, false, false]);
+  const flipped = (a.pk[0] === '0' ? '1' : '0') + a.pk.slice(1);
+  assert.equal(G.keyOk(a, flipped), false);
+  const x = { live: new Set<string>(), now: T, previewUp: false, adminUp: true, audio: false, prep: undefined };
+  const seen = (role: G.Role, r: G.Room) => JSON.stringify(G.view(r, role, x));
+  const g = started();
+  assert.deepEqual([JSON.parse(seen('admin', a)).pk, JSON.parse(seen('admin', g)).pk], [a.pk, g.pk]);
+  for (const r of [a, g]) for (const role of ['preview', 'player'] as const) assert.equal(seen(role, r).includes(r.pk), false, role + ' ต้องไม่เห็นโทเคน');
+});
+
+test('โทเคน Preview: ห้องเก่าที่ไม่มีโทเคนได้โทเคนใหม่ตอน migrate และไม่เปลี่ยนซ้ำ', () => {
+  const r = mk();
+  const legacy = JSON.parse(JSON.stringify(r));
+  delete legacy.pk;
+  const m = G.migrate(legacy);
+  assert.match(m.pk, /^[0-9a-f]{32}$/);
+  const first = m.pk;
+  assert.equal(G.migrate(m).pk, first);
+  assert.equal(G.keyOk(m, first), true);
+  legacy.pk = 'short';
+  assert.match(G.migrate(legacy).pk, /^[0-9a-f]{32}$/);
+});
+
+test('คะแนนที่ Admin เห็น: ช่วงป้ายผลตัดสินแสดงแต้มที่เพิ่งให้ (2 ถ้าตอบถูกก่อนโชว์หมวด) ไม่ใช่แต้มของข้อถัดไป', () => {
+  const r = started();
+  const x = { live: new Set<string>(), now: T, previewUp: true, adminUp: true, audio: false, prep: undefined };
+  const pts = () => (G.view(r, 'admin', x) as { points: number }).points;
+  G.buzz(r, 'A', T);
+  assert.equal(pts(), 2);
+  G.accept(r, T + 1);
+  assert.equal(r.phase, 'flash');
+  assert.equal(pts(), 2);
+  G.tick(r, T + 1 + G.FLASH_MS);
+  assert.equal(pts(), 2);
+  G.revealMode(r);
+  assert.equal(pts(), 1);
+  G.buzz(r, 'B', T + 9000);
+  G.accept(r, T + 9001);
+  assert.equal(pts(), 1);
 });

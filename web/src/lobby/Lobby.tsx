@@ -1,13 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Qr } from '../components/Qr.tsx';
 import { Closed } from '../components/Closed.tsx';
-import { cls, cssVars, roomFromPath } from '../lib/dom.ts';
+import { cls, cssVars, keyQuery, previewKey, roomFromPath } from '../lib/dom.ts';
 import { useNet } from '../lib/hooks.ts';
 import * as ImgCache from '../lib/imgcache.ts';
 import type { Prep, RoomState, ServerMsg } from '../lib/types.ts';
 import { Chip } from './Chip.tsx';
 
 const ROOM = roomFromPath('room', '{4}');
+const KEY = previewKey();
 const PREP_PAR = 4;
 const PREP_REPORT_GAP_MS = 400;
 const PREP_FADE_MS = 4000;
@@ -35,6 +36,7 @@ export function Lobby() {
   const [S, setS] = useState<RoomState | null>(null);
   const [offline, setOffline] = useState(false);
   const [closed, setClosed] = useState(false);
+  const [denied, setDenied] = useState(false);
   const [starting, setStarting] = useState(false);
   const [prep, setPrep] = useState<Prep | null>(null);
   const [faded, setFaded] = useState(false);
@@ -53,7 +55,7 @@ export function Lobby() {
   const qrRef = useRef<HTMLDivElement>(null);
   const footRef = useRef<HTMLElement>(null);
 
-  const net = useNet(ROOM, 'preview', { onMessage, onStatus });
+  const net = useNet(ROOM, 'preview', { onMessage, onStatus }, undefined, KEY);
 
   const teams = S ? S.teams : [];
   const solo = !!S && S.kind === 'solo';
@@ -70,6 +72,7 @@ export function Lobby() {
 
   function onMessage(m: ServerMsg) {
     if (m.t === 'cmd' && m.cmd === 'closeRoom') setClosed(true);
+    else if (m.t === 'denied') setDenied(true);
     else if (m.t === 'state') onState(m);
   }
 
@@ -78,7 +81,7 @@ export function Lobby() {
       if (going.current) return;
       going.current = true;
       if (m.phase === 'countdown') setStarting(true);
-      setTimeout(() => location.replace('/game/' + ROOM), m.phase === 'countdown' ? START_REDIRECT_MS : 0);
+      setTimeout(() => location.replace('/game/' + ROOM + keyQuery(KEY)), m.phase === 'countdown' ? START_REDIRECT_MS : 0);
       return;
     }
     setS(m);
@@ -214,6 +217,7 @@ export function Lobby() {
   }, [namesSig, scale]);
 
   if (!ROOM) return null;
+  if (denied) return <Closed title="🔒 ลิงก์ Preview ไม่ถูกต้อง" detail="เปิดจากลิงก์ที่หน้า Admin ให้ (มี ?k=… ต่อท้าย)" />;
   if (closed) return <Closed detail="ผู้จัดเกมปิดห้องจากหน้า Admin" />;
 
   const joinUrl = location.origin + '/join/' + ROOM;

@@ -30,9 +30,10 @@ export interface NetOptions {
   room: string;
   role: Role;
   dev?: string;
+  key?: string;
 }
 
-export function openNet({ room, role, dev = '' }: NetOptions): Net {
+export function openNet({ room, role, dev = '', key = '' }: NetOptions): Net {
   const c: Net = { up: false, onmessage: null, onstatus: null, postMessage, close };
   let ws: WebSocket | null = null;
   let closed = false;
@@ -50,7 +51,7 @@ export function openNet({ room, role, dev = '' }: NetOptions): Net {
 
   function connect() {
     if (closed) return;
-    const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/${room}?role=${role}&dev=${encodeURIComponent(dev)}`;
+    const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/${room}?role=${role}&dev=${encodeURIComponent(dev)}${key ? '&k=' + encodeURIComponent(key) : ''}`;
     let opened = false;
     const sock = new WebSocket(url);
     ws = sock;
@@ -65,7 +66,7 @@ export function openNet({ room, role, dev = '' }: NetOptions): Net {
       if (e.data === 'pong') return;
       let m: ServerMsg;
       try { m = JSON.parse(e.data); } catch { return; }
-      if (m.t === 'roomfull') closed = true;
+      if (m.t === 'roomfull' || m.t === 'denied') closed = true;
       emit(m.t === 'state' ? convert(m) : m);
     };
     sock.onclose = async () => {

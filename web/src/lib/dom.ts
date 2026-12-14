@@ -18,4 +18,7 @@ export function roomFromPath(prefix: string, length?: string): string {
   return ((re.exec(location.pathname) || [])[1] || '').toUpperCase();
 }
 
+export const previewKey = () => new URLSearchParams(location.search).get('k') ?? '';
+export const keyQuery = (key: string) => (key ? '?k=' + encodeURIComponent(key) : '');
+
 export const cssVars = (vars: Record<string, string | number>) => vars as unknown as CSSProperties;

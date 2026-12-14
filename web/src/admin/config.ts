@@ -1,3 +1,4 @@
+import { keyQuery } from '../lib/dom.ts';
 import type { DriveCat, Kind } from '../lib/types.ts';
 
 export const ROOM_KEY = 'obs-quiz-room';
@@ -74,5 +75,5 @@ export function saveSession(room: string | null, stage: Stage, cfg: Cfg) {
 export const isFixed = (cfg: Cfg) => cfg.kind === 'team' && !cfg.custom;
 export const adminUrl = (room: string) => location.origin + '/admin/' + room;
 export const playerUrl = (room: string) => location.origin + '/join/' + room;
-export const previewUrl = (room: string) => location.origin + '/room/' + room;
+export const previewUrl = (room: string, key: string) => location.origin + '/room/' + room + keyQuery(key);
 export const stripScheme = (url: string) => url.replace(/^https?:\/\//, '');

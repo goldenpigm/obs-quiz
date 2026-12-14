@@ -69,8 +69,8 @@ export function RoomLobby({ room, S, cfg, moreOpen, onMoreToggle, cmd, onCooldow
         </div>
         <DrivePanel drive={cfg.drive} onApply={onDrive} onAuthLost={onAuthLost} />
         <div class="panel">
-          <div class="msg">ลิงก์หน้า Preview<br /><small class="u">{stripScheme(previewUrl(room))}</small></div>
-          <CopyButton text={previewUrl(room)}>📋 คัดลอกลิงก์ Preview</CopyButton>
+          <div class="msg">ลิงก์หน้า Preview<br /><small class="u">{stripScheme(previewUrl(room, S.pk ?? ''))}</small></div>
+          <CopyButton text={previewUrl(room, S.pk ?? '')}>📋 คัดลอกลิงก์ Preview</CopyButton>
           <div class="msg">ลิงก์ผู้เล่น (ใช้เมื่อสแกน QR ไม่ได้)<br /><small class="u">{stripScheme(playerUrl(room))}</small></div>
           <CopyButton text={playerUrl(room)}>📋 คัดลอกลิงก์ผู้เล่น</CopyButton>
           <button class="ghost" type="button" onClick={onInvite}>👤 เชิญ Admin คนอื่น (QR / ลิงก์)</button>

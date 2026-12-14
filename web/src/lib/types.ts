@@ -72,6 +72,7 @@ export interface RoomState {
   gain?: number;
   points?: number;
   pressedByYou?: boolean;
+  pk?: string;
   at: number;
   deadline: number;
   countAt: number;
@@ -86,6 +87,7 @@ export type ServerMsg =
   | { t: 'auth' }
   | { t: 'joined'; req?: string; name: string }
   | { t: 'roomfull'; req?: string }
+  | { t: 'denied' }
   | { t: 'full'; req?: string; name: string; max: number }
   | { t: 'buzzResult'; name: string; req?: string; result: BuzzOutcome }
   | { t: 'driveResult'; ok: boolean; error?: string };

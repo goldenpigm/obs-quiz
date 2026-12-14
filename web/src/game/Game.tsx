@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Closed } from '../components/Closed.tsx';
-import { cls, restartAnimation, roomFromPath } from '../lib/dom.ts';
+import { cls, keyQuery, previewKey, restartAnimation, roomFromPath } from '../lib/dom.ts';
 import { useNet, useNow } from '../lib/hooks.ts';
 import * as ImgCache from '../lib/imgcache.ts';
 import type { RoomState, ServerMsg } from '../lib/types.ts';
@@ -10,6 +10,7 @@ import { TeamsPanel } from './TeamsPanel.tsx';
 import { usePicture } from './usePicture.ts';
 
 const ROOM = roomFromPath('game', '{4}');
+const KEY = previewKey();
 const MODE_ICON: Record<string, string> = { 'สถานที่': '📍', 'สิ่งของ': '📦' };
 const HIDDEN_MODE_TEXT = '🏷️ ????';
 const TOAST_MS = 2200;
@@ -46,6 +47,7 @@ function Countdown({ countAt }: { countAt: number }) {
 export function Game() {
   const [S, setS] = useState<RoomState | null>(null);
   const [closed, setClosed] = useState(false);
+  const [denied, setDenied] = useState(false);
   const [offline, setOffline] = useState(false);
   const [toast, setToast] = useState<Toast>({ msg: '', good: false, show: false });
   const [question, setQuestion] = useState<QuestionMode | null>(null);
@@ -58,7 +60,7 @@ export function Game() {
   const modeRef = useRef<HTMLSpanElement>(null);
   const picture = usePicture();
 
-  const net = useNet(ROOM, 'preview', { onMessage, onStatus });
+  const net = useNet(ROOM, 'preview', { onMessage, onStatus }, undefined, KEY);
 
   function showToast(msg: string, good = false) {
     setToast({ msg, good, show: true });
@@ -81,6 +83,7 @@ export function Game() {
 
   function onMessage(m: ServerMsg) {
     if (m.t === 'cmd' && m.cmd === 'closeRoom') setClosed(true);
+    else if (m.t === 'denied') setDenied(true);
     else if (m.t === 'cmd' && m.cmd === 'reloadImg') reloadPic();
     else if (m.t === 'state') onState(m);
   }
@@ -93,7 +96,7 @@ export function Game() {
 
   function onState(m: RoomState) {
     if (m.screen === 'lobby') {
-      location.replace('/room/' + ROOM);
+      location.replace('/room/' + ROOM + keyQuery(KEY));
       return;
     }
     const p = prev.current;
@@ -159,6 +162,7 @@ export function Game() {
   }, [question]);
 
   if (!ROOM) return null;
+  if (denied) return <Closed title="🔒 ลิงก์ Preview ไม่ถูกต้อง" detail="เปิดจากลิงก์ที่หน้า Admin ให้ (มี ?k=… ต่อท้าย)" />;
   if (closed) return <Closed />;
 
   const phase = S?.phase ?? 'idle';

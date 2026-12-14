@@ -7,9 +7,9 @@ const http = (p, o = {}) => fetch(`http://${HOST}${p}`, { ...o, headers: { Origi
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 class Client {
-  constructor(code, role, { dev = '', cookie = '' } = {}) {
+  constructor(code, role, { dev = '', cookie = '', key = '' } = {}) {
     this.msgs = []; this.state = null; this.role = role;
-    this.ws = new WebSocket(`ws://${HOST}/ws/${code}?role=${role}&dev=${dev}`, { headers: { Origin: `http://${HOST}`, ...(cookie ? { Cookie: cookie } : {}) } });
+    this.ws = new WebSocket(`ws://${HOST}/ws/${code}?role=${role}&dev=${dev}${key ? '&k=' + key : ''}`, { headers: { Origin: `http://${HOST}`, ...(cookie ? { Cookie: cookie } : {}) } });
     this.ws.on('message', (d) => { if (String(d) === 'pong') return; const m = JSON.parse(String(d)); if (m.t === 'state') this.state = m; this.msgs.push(m); });
     this.ping = setInterval(() => { if (this.ws.readyState === 1) this.ws.send('ping'); }, 1500);
     this.ws.on('close', () => clearInterval(this.ping));
@@ -48,10 +48,26 @@ await assert.rejects(new Client(CODE, 'admin').opened, /403/, 'Admin WS ไม�
 await assert.rejects(new Client('ZZZZ', 'player', { dev: 'x' }).opened, /404/, 'ห้องที่ไม่มีอยู่');
 console.log('✔ Admin WS ต้องมีคุกกี้ · ห้องที่ไม่มี = 404');
 
-let admin = new Client(CODE, 'admin', { cookie }); const preview = new Client(CODE, 'preview');
-preview.opened.catch(() => {});
-await Promise.all([admin.opened, preview.opened]);
-await admin.waitState((s) => s.screen === 'lobby');
+let admin = new Client(CODE, 'admin', { cookie });
+await admin.opened;
+const lobbyState = await admin.waitState((s) => s.screen === 'lobby');
+const KEY = lobbyState.pk;
+assert.match(KEY, /^[0-9a-f]{32}$/, 'Admin ได้โทเคน Preview');
+const wrongKey = (KEY[0] === '0' ? '1' : '0') + KEY.slice(1);
+for (const bad of ['', 'abc', wrongKey, KEY + '0']) {
+  const denied = new Client(CODE, 'preview', { key: bad });
+  await denied.opened;
+  await denied.waitMsg((m) => m.t === 'denied');
+  assert.equal(denied.state, null, 'Preview ที่โทเคนผิดต้องไม่ได้สถานะ');
+}
+await sleep(300);
+assert.equal(admin.state.previewUp, false, 'Preview ที่ถูกปฏิเสธไม่นับว่าต่ออยู่');
+const preview = new Client(CODE, 'preview', { key: KEY });
+await preview.opened;
+await preview.waitState((s) => s.screen === 'lobby');
+await admin.waitState((s) => s.previewUp === true);
+assert.equal(preview.state.pk, undefined, 'Preview ไม่เห็นโทเคนในสถานะ');
+console.log('✔ Preview ต้องมีโทเคนของห้อง · ไม่มี/ผิด = denied และไม่ได้ข้อมูล');
 admin.send({ t: 'cmd', cmd: 'reloadImg' });
 
 const N = 12;

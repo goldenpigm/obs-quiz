@@ -46,14 +46,14 @@ export interface NetHandle {
   close: () => void;
 }
 
-export function useNet(room: string, role: Role, handlers: NetHandlers, dev?: string): NetHandle {
+export function useNet(room: string, role: Role, handlers: NetHandlers, dev?: string, key?: string): NetHandle {
   const [up, setUp] = useState(false);
   const netRef = useRef<Net | null>(null);
   const latest = useLatest(handlers);
 
   useEffect(() => {
     if (!room) return;
-    const net = openNet({ room, role, dev });
+    const net = openNet({ room, role, dev, key });
     netRef.current = net;
     net.onmessage = (m) => latest.current.onMessage?.(m);
     net.onstatus = (value) => {
@@ -66,7 +66,7 @@ export function useNet(room: string, role: Role, handlers: NetHandlers, dev?: st
       net.close();
       netRef.current = null;
     };
-  }, [room, role, dev]);
+  }, [room, role, dev, key]);
 
   const post = useCallback((m: Record<string, unknown>) => netRef.current?.postMessage(m) ?? false, []);
   const close = useCallback(() => netRef.current?.close(), []);
