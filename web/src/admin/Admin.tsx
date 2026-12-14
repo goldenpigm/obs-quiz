@@ -14,6 +14,10 @@ import { loadSession, saveSession, type Cfg, type DriveSel, type Stage } from '.
 
 const SETTING_ECHO_GUARD_MS = 2500;
 const MOBILE_QUERY = '(max-width: 720px)';
+const HOTKEYS: Record<string, string> = {
+  y: 'accept', n: 'decline', s: 'skip', u: 'undo', c: 'revealMode',
+  KeyY: 'accept', KeyN: 'decline', KeyS: 'skip', KeyU: 'undo', KeyC: 'revealMode',
+};
 
 function useMobileBody() {
   useEffect(() => {
@@ -159,15 +163,13 @@ export function Admin() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const { S: state, stage: at, authed: ok, cmd: send } = keys.current;
-      const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === 'SELECT' || tag === 'INPUT' || at !== 'run' || !ok) return;
-      const k = e.key.toLowerCase();
-      if (k === 'y') send('accept');
-      else if (k === 'n') send('decline');
-      else if (k === 's') send('skip');
-      else if (k === 'u') send('undo');
-      else if (k === 'c') send('revealMode');
-      else if (e.key === 'Enter' && state && state.screen === 'lobby') send('start');
+      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.isComposing) return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (tag === 'SELECT' || tag === 'INPUT' || tag === 'TEXTAREA' || at !== 'run' || !ok) return;
+      const hotkey = HOTKEYS[e.key.toLowerCase()] ?? HOTKEYS[e.code];
+      if (hotkey) send(hotkey);
+      else if (e.key === 'Enter' && (!target || target === document.body) && state && state.screen === 'lobby') send('start');
     };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);

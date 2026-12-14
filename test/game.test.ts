@@ -388,6 +388,63 @@ test('คะแนน: ย้อนการตัดสินคืนคะแ
   assert.equal(r.modeShown, false);
 });
 
+test('ย้อนตอบผิดหลัง Admin โชว์หมวดแล้ว: หมวดยังโชว์อยู่และได้ 1 คะแนน', () => {
+  const r = started();
+  G.buzz(r, 'A', T); G.decline(r, T + 1);
+  assert.ok(G.command(r, { cmd: 'revealMode' }, T + 2));
+  assert.ok(G.undo(r));
+  assert.deepEqual([r.modeShown, G.pointsFor(r)], [true, 1]);
+  G.accept(r, T + 3);
+  assert.equal(r.teams[0].score, 1);
+});
+
+test('ย้อนข้าม: ข้อที่ข้ามไปแล้วโชว์หมวดไว้ ย้อนกลับมายังโชว์อยู่; ที่ยังไม่โชว์ก็ยังซ่อน', () => {
+  const r = started();
+  G.command(r, { cmd: 'revealMode' }, T);
+  G.skip(r, T + 1);
+  assert.equal(r.modeShown, false);
+  G.undo(r);
+  assert.equal(r.modeShown, true);
+  G.skip(r, T + 2);
+  G.skip(r, T + 3);
+  G.undo(r);
+  assert.equal(r.modeShown, false);
+});
+
+test('ห้องที่บันทึกไว้ก่อนมี modeShown/pts: โหลดแล้วไม่พัง และเกมที่เล่นอยู่ถือว่าหมวดโชว์แล้ว', () => {
+  const r = started();
+  G.buzz(r, 'A', T); G.accept(r, T + 1);
+  const legacy = JSON.parse(JSON.stringify(r));
+  delete legacy.modeShown; delete legacy.flash.pts; delete legacy.last.modeShown;
+  const m = G.migrate(legacy);
+  assert.deepEqual([m.modeShown, m.flash?.pts, m.last?.modeShown], [true, 1, true]);
+  const countdown = JSON.parse(JSON.stringify(mk({ custom: true })));
+  delete countdown.modeShown;
+  assert.equal(G.migrate(countdown).modeShown, false);
+  const x = { live: none, now: T, previewUp: true, adminUp: true, audio: true, prep: undefined };
+  assert.equal(Number.isFinite((G.view(m, 'admin', x) as { points: number }).points), true);
+});
+
+test('จำกัดเครื่องต่อทีม: เข้าด้วยชื่อตัวพิมพ์ต่างกันก็ถูกจำกัดเหมือนกัน', () => {
+  const r = G.newRoom('ABCD', G.sanitizeConfig({ kind: 'team', custom: true, max: 2 }), pool());
+  const on = new Set(['d1', 'd2']);
+  G.join(r, { fresh: true, nick: 'Squad', dev: 'd1' }, none);
+  assert.equal(G.join(r, { name: 'Squad', dev: 'd2' }, new Set(['d1']))?.t, 'joined');
+  assert.equal(G.join(r, { name: 'Squad', dev: 'd3' }, on)?.t, 'full');
+  assert.equal(G.join(r, { name: 'SQUAD', dev: 'd3' }, on)?.t, 'full');
+  assert.equal(r.teams[0].devs.length, 2);
+});
+
+test('Drive ID ส่งให้ Admin เท่านั้น ไม่ส่งให้ผู้เล่นและ Preview', () => {
+  const r = G.newRoom('ABCD', G.sanitizeConfig({ kind: 'team', custom: true, driveId: 'folder123' }), pool());
+  const x = { live: none, now: T, previewUp: true, adminUp: true, audio: true, prep: undefined };
+  const drive = (role: G.Role) => (G.view(r, role, x) as { drive?: string }).drive;
+  assert.deepEqual([drive('admin'), drive('player'), drive('preview')], ['folder123', undefined, undefined]);
+  G.join(r, { fresh: true, nick: 'A', dev: 'dA' }, none);
+  G.command(r, { cmd: 'start' }, 1000, seqRng);
+  assert.deepEqual([drive('admin'), drive('player'), drive('preview')], ['folder123', undefined, undefined]);
+});
+
 test('คะแนน: มุมมอง Admin บอกแต้มที่จะได้ตอนนี้, ผู้เล่นรู้แต้มที่ได้เฉพาะช่วงป้ายผลตัดสิน', () => {
   const r = started();
   const x = { live: none, now: T, previewUp: true, adminUp: true, audio: true, prep: undefined };

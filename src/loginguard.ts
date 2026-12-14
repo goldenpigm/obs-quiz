@@ -1,17 +1,18 @@
 import { DurableObject } from 'cloudflare:workers';
 import type { Env } from './env.ts';
-import { type Attempt, type Status, isStale, recordFail, status } from './guard.ts';
+import { type Attempt, isStale, reserve } from './guard.ts';
+
+export interface LoginTicket { allow: boolean; last: boolean; retryMs: number }
 
 export class LoginGuard extends DurableObject<Env> {
-  async check(key: string): Promise<Status> {
-    return status(await this.ctx.storage.get<Attempt>(key), Date.now());
-  }
-  async fail(key: string): Promise<Status> {
+  async reserve(key: string): Promise<LoginTicket> {
     const now = Date.now();
-    const next = recordFail(await this.ctx.storage.get<Attempt>(key), now);
-    await this.ctx.storage.put(key, next);
-    await this.ctx.storage.setAlarm(now + 15 * 60 * 1000 + 1000);
-    return status(next, now);
+    const r = reserve(await this.ctx.storage.get<Attempt>(key), now);
+    if (r.allow) {
+      await this.ctx.storage.put(key, r.next);
+      await this.ctx.storage.setAlarm(now + 15 * 60 * 1000 + 1000);
+    }
+    return { allow: r.allow, last: r.last, retryMs: r.retryMs };
   }
   async clear(key: string): Promise<void> {
     await this.ctx.storage.delete(key);

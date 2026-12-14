@@ -17,6 +17,10 @@ async function ipKey(req: Request, secret: string): Promise<string> {
   return [...new Uint8Array(d).slice(0, 12)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 const lockedReply = (retryMs: number) => json({ ok: false, error: 'locked', retryAfter: Math.ceil(retryMs / 1000) }, 429, { 'Retry-After': String(Math.ceil(retryMs / 1000)) });
+const readBody = async (req: Request): Promise<Record<string, unknown>> => {
+  const b: unknown = await req.json().catch(() => null);
+  return b && typeof b === 'object' && !Array.isArray(b) ? (b as Record<string, unknown>) : {};
+};
 const sameOrigin = (req: Request) => { const o = req.headers.get('Origin'); return !o || o === new URL(req.url).origin; };
 
 function fixtureImage(id: string): Response {
@@ -35,12 +39,11 @@ export default {
       if (!sameOrigin(req)) return json({ ok: false }, 403);
       const guard = env.GUARD.get(env.GUARD.idFromName('login'));
       const key = await ipKey(req, env.SESSION_SECRET);
-      const st = await guard.check(key);
-      if (st.locked) return lockedReply(st.retryMs);
-      const b = (await req.json().catch(() => ({}))) as { pin?: unknown };
+      const ticket = await guard.reserve(key);
+      if (!ticket.allow) return lockedReply(ticket.retryMs);
+      const b = await readBody(req);
       if (!(await checkPin(String(b.pin ?? ''), env.ADMIN_PIN, env.SESSION_SECRET))) {
-        const after = await guard.fail(key);
-        return after.locked ? lockedReply(after.retryMs) : json({ ok: false }, 401);
+        return ticket.last ? lockedReply(ticket.retryMs) : json({ ok: false }, 401);
       }
       await guard.clear(key);
       return json({ ok: true }, 200, { 'Set-Cookie': sessionCookie(await makeSession(env.SESSION_SECRET), secure) });
@@ -50,7 +53,7 @@ export default {
 
     if (p === '/api/drive-check' && req.method === 'POST') {
       if (!sameOrigin(req) || !(await isAdmin(req, env.SESSION_SECRET))) return json({ ok: false, error: 'auth' }, 401);
-      const b = (await req.json().catch(() => ({}))) as { url?: unknown };
+      const b = await readBody(req);
       const r = await checkDrive(String(b.url ?? ''), env);
       return json(r.ok ? { ok: true, images: r.images, loose: r.loose, cats: r.cats } : r);
     }
@@ -60,7 +63,7 @@ export default {
 
     if (p === '/api/rooms' && req.method === 'POST') {
       if (!sameOrigin(req) || !(await isAdmin(req, env.SESSION_SECRET))) return json({ ok: false, error: 'auth' }, 401);
-      const b = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+      const b = await readBody(req);
       const drive = await checkDrive(String(b.drive ?? ''), env);
       if (!drive.ok) return json(drive, 422);
       const f = folderIdOf(String(b.drive ?? ''));

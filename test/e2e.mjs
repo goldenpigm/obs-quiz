@@ -62,7 +62,9 @@ await Promise.all(players.map((p, i) => p.waitMsg((m) => m.t === 'joined' && m.r
 const st = await admin.waitState((s) => s.teams.length === N && s.teams.every((t) => t.online));
 assert.equal(st.teams.length, N);
 const ps = await players[0].waitState((s) => s.teams?.length === N);
-assert.equal(ps.drive, 'abcdefghijk1234'.slice(0, 15));
+assert.equal(st.drive, 'abcdefghijk1234'.slice(0, 15));
+assert.equal(ps.drive, undefined, 'มือถือไม่ได้รับรหัสโฟลเดอร์ Drive');
+assert.equal(preview.state.drive, undefined, 'Preview ไม่ได้รับรหัสโฟลเดอร์ Drive');
 assert.equal(preview.state.imgs.length, room.images, 'Preview ได้รายการรหัสรูปเพื่อเตรียมรูป');
 assert.equal(players[0].state.imgs, undefined, 'มือถือไม่ได้รหัสรูป');
 console.log('✔ ผู้เล่น', N, 'เครื่องเข้าห้อง และเห็นกันครบ');
@@ -205,6 +207,17 @@ assert.ok((await r.json()).retryAfter > 800);
 assert.equal((await login(PIN, ip)).status, 429, 'ล็อกอยู่: ใส่ถูกก็เข้าไม่ได้');
 assert.equal((await login(PIN, '198.51.100.7')).status, 200, 'IP อื่นไม่ถูกล็อก');
 console.log('✔ PIN ผิดครบ 5 ครั้ง → ล็อก IP นั้น 15 นาที, IP อื่นเข้าได้');
+
+const burstIp = '203.0.113.' + (1 + Math.floor(Math.random() * 250));
+const burst = await Promise.all(Array.from({ length: 60 }, () => login('bad', burstIp)));
+assert.equal(burst.filter((x) => x.status === 401).length, 4, 'ยิงพร้อมกัน 60 ครั้ง ต้องได้ลองจริงไม่เกิน 5 ครั้ง (4 ครั้งตอบ 401, ครั้งที่ 5 ล็อก)');
+assert.equal(burst.filter((x) => x.status === 429).length, 56);
+assert.equal((await login(PIN, burstIp)).status, 429, 'ยิงพร้อมกันแล้วล็อกต้องไม่หลุด');
+for (const nullBody of ['/api/login', '/api/drive-check']) {
+  const x = await http(nullBody, { method: 'POST', headers: { 'CF-Connecting-IP': '198.51.100.9' }, body: 'null' });
+  assert.ok(x.status < 500, nullBody + ' body null ต้องไม่ตอบ 5xx');
+}
+console.log('✔ ยิง PIN ผิดพร้อมกัน 60 ครั้ง → ลองได้จริง 5 ครั้ง ล็อกไม่หลุด · body null ไม่ 500');
 
 [admin, preview, ...players, again].forEach((c) => { try { c.close(); } catch {} });
 console.log('\nทั้งหมดผ่าน');

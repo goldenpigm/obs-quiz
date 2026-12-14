@@ -23,7 +23,7 @@ export class GameRoom extends DurableObject<Env> {
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
     ctx.blockConcurrencyWhile(async () => {
       const [meta, pool] = await Promise.all([ctx.storage.get<Meta>('meta'), ctx.storage.get<G.PoolItem[]>('pool')]);
-      if (meta && pool) { this.r = { ...meta, pool }; this.r.lastActive ||= Date.now(); this.savedActive = this.r.lastActive; }
+      if (meta && pool) { this.r = G.migrate({ ...meta, pool }); this.r.lastActive ||= Date.now(); this.savedActive = this.r.lastActive; }
     });
   }
 

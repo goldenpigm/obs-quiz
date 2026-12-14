@@ -67,6 +67,13 @@ export function sanitizeConfig(i: Partial<Config> & Record<string, unknown>): Co
   };
 }
 
+export function migrate(r: Room): Room {
+  if (typeof r.modeShown !== 'boolean') r.modeShown = r.screen === 'game' && r.phase !== 'countdown' && r.phase !== 'idle';
+  if (r.last && typeof r.last.modeShown !== 'boolean') r.last.modeShown = true;
+  if (r.flash && typeof r.flash.pts !== 'number') r.flash.pts = POINTS_NORMAL;
+  return r;
+}
+
 export function newRoom(code: string, cfg: Config, pool: PoolItem[]): Room {
   const r: Room = { code, cfg, pool, screen: 'lobby', teams: [], seq: 0, order: [], idx: 0, phase: 'idle', active: null, deadline: 0, phaseEnd: 0, undone: false, last: null, flash: null, modeShown: false, lastActive: 0 };
   fillFixed(r);
@@ -94,9 +101,6 @@ export type JoinReply = { t: 'joined'; req?: string; name: string } | { t: 'room
 export function join(r: Room, m: JoinMsg, live: ReadonlySet<string>): JoinReply {
   const cfg = r.cfg, dev = m.dev ? String(m.dev).slice(0, 40) : '';
   let t = m.name ? r.teams.find((x) => x.name === m.name) : undefined;
-  if (t && cfg.max && dev && !t.devs.includes(dev) && devCount(r, t, live) >= cfg.max) {
-    return m.hb ? null : { t: 'full', req: m.req, name: t.name, max: cfg.max };
-  }
   if (!t) {
     if (m.hb) return null;
     if (r.screen === 'game' && (!cfg.late || r.phase === 'end')) return null;
@@ -116,6 +120,9 @@ export function join(r: Room, m: JoinMsg, live: ReadonlySet<string>): JoinReply 
       t = mkTeam(label); r.teams.push(t);
     }
     if (!t) return null;
+  }
+  if (cfg.max && dev && !t.devs.includes(dev) && devCount(r, t, live) >= cfg.max) {
+    return m.hb ? null : { t: 'full', req: m.req, name: t.name, max: cfg.max };
   }
   if (dev) {
     r.teams.forEach((o) => { if (o !== t) o.devs = o.devs.filter((d) => d !== dev); });
@@ -212,9 +219,10 @@ export function undo(r: Room): boolean {
   l.scores.forEach((s, i) => { if (r.teams[i]) r.teams[i].score = s; });
   l.cools.forEach(([c, lt], i) => { if (r.teams[i]) { r.teams[i].coolUntil = c; r.teams[i].lockTotal = lt; } });
   const sameQ = l.idx === r.idx && r.phase !== 'end';
+  const keepRevealed = sameQ && l.kind !== 'accept' && r.modeShown;
   r.idx = l.idx;
   if (!sameQ) showQuestion(r);
-  r.modeShown = l.modeShown;
+  r.modeShown = keepRevealed || l.modeShown;
   if (l.kind === 'skip' && l.active === null) { r.active = null; r.phase = 'open'; }
   else { r.active = l.active; r.phase = 'expired'; r.undone = true; }
   return true;
@@ -272,7 +280,7 @@ export function view(r: Room, role: Role, x: ViewExtra) {
   const { cfg } = r, now = x.now;
   const base = {
     t: 'state' as const, screen: r.screen, kind: cfg.kind, custom: cfg.custom, fixed: isFixed(cfg), max: cfg.max, late: cfg.late, sound: cfg.sound,
-    lockMs: cfg.lockMs, countdownMs: ANSWER_MS, previewUp: x.previewUp, adminUp: x.adminUp, drive: cfg.driveId,
+    lockMs: cfg.lockMs, countdownMs: ANSWER_MS, previewUp: x.previewUp, adminUp: x.adminUp, drive: role === 'admin' ? cfg.driveId : undefined,
   };
   if (r.screen === 'lobby') {
     const cats = new Map<string, number>();
