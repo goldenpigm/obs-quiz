@@ -165,8 +165,10 @@ export function startGame(r: Room, now: number, rng: () => number = Math.random)
   r.teams.forEach((t) => { t.coolUntil = 0; t.lockTotal = 0; t.score = 0; });
   return true;
 }
+const clearCooldowns = (r: Room) => r.teams.forEach((t) => { t.coolUntil = 0; t.lockTotal = 0; });
 function next(r: Room, now: number) {
   r.idx++; r.flash = null;
+  clearCooldowns(r);
   if (r.idx >= r.order.length) { r.phase = 'end'; r.active = null; return; }
   showQuestion(r);
 }

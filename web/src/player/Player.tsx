@@ -18,6 +18,11 @@ function deviceId() {
 }
 const DEV = deviceId();
 
+const TURN_VIBRATION_MS = [180, 70, 180];
+function buzzHaptic() {
+  if (typeof navigator.vibrate === 'function') navigator.vibrate(TURN_VIBRATION_MS);
+}
+
 interface View {
   k: string;
   ico?: string;
@@ -176,7 +181,8 @@ export function Player() {
     else if (m.t === 'full' && m.req === req.current) popup('ทีมนี้เต็มแล้ว', `${m.name} มีครบ ${m.max} เครื่องแล้ว กรุณาเลือกทีมอื่น`, '🚫');
     else if (m.t === 'buzzResult' && m.req === lastBuzz.current) {
       pending.current = false;
-      if (m.result === 'late') infoPopup('โธ่… กดตอบยังไม่ทันนะ', other + 'กดไปก่อนแล้ว');
+      if (m.result === 'ok') buzzHaptic();
+      else if (m.result === 'late') infoPopup('โธ่… กดตอบยังไม่ทันนะ', other + 'กดไปก่อนแล้ว');
       else if (m.result === 'teammate') infoPopup('เพื่อนในทีมกดไปแล้ว', 'ทีมของคุณได้สิทธิ์ตอบแล้ว รอผลตัดสินนะ');
       else if (m.result === 'locked') shake();
       else if (m.result === 'paused') popup('รอผู้จัดเกมกลับมา', 'ผู้จัดเกมหลุดการเชื่อมต่อ เกมหยุดรอ กดตอบได้เมื่อผู้จัดกลับมา', '⏸');
@@ -232,7 +238,6 @@ export function Player() {
       if (pending.current) return;
       pending.current = true;
       setTimeout(() => (pending.current = false), 1500);
-      if (navigator.vibrate) navigator.vibrate(40);
       lastBuzz.current = randomId();
       net.post({ t: 'buzz', req: lastBuzz.current });
     }

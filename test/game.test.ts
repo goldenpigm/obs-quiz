@@ -149,6 +149,40 @@ test('ตอบผิด: ทีมนั้นถูกล็อกตาม lo
   assert.equal(r.teams[0].lockTotal, 15000);
 });
 
+test('เปลี่ยนข้อ: ล้างล็อกของทุกทีม ทั้งตอนข้ามและตอบถูกแล้วขึ้นข้อถัดไป', () => {
+  const r = started({ lockMs: 15000 }, 4);
+  G.buzz(r, 'A', T); G.decline(r, T + 1);
+  G.buzz(r, 'B', T + 2); G.decline(r, T + 3);
+  assert.deepEqual([r.teams[0].coolUntil > 0, r.teams[1].coolUntil > 0], [true, true]);
+  assert.ok(G.skip(r, T + 4));
+  assert.deepEqual(r.teams.map((t) => [t.coolUntil, t.lockTotal]), [[0, 0], [0, 0], [0, 0]]);
+  assert.equal(G.buzz(r, 'A', T + 5), 'ok');
+  G.accept(r, T + 6);
+  G.tick(r, T + 6 + G.FLASH_MS);
+  G.buzz(r, 'C', T + 7000); G.decline(r, T + 7001);
+  assert.equal(r.teams[2].coolUntil > 0, true);
+  G.skip(r, T + 7002);
+  assert.deepEqual(r.teams.map((t) => t.coolUntil), [0, 0, 0]);
+  const v = G.view(r, 'player', { live: new Set(), now: T + 7003, previewUp: false, adminUp: true, audio: false, prep: undefined }) as { teams: { coolIn: number }[] };
+  assert.deepEqual(v.teams.map((t) => t.coolIn), [0, 0, 0]);
+});
+
+test('เปลี่ยนข้อ: ล้างล็อกตอนขึ้นข้อสุดท้ายจนจบเกมด้วย และย้อนการข้ามคืนล็อกของข้อเดิม', () => {
+  const r = started({ lockMs: 15000 }, 2);
+  G.buzz(r, 'A', T); G.decline(r, T + 1);
+  G.skip(r, T + 2);
+  G.buzz(r, 'B', T + 3); G.decline(r, T + 4);
+  G.skip(r, T + 5);
+  assert.equal(r.phase, 'end');
+  assert.deepEqual(r.teams.map((t) => t.coolUntil), [0, 0, 0]);
+  const q = started({ lockMs: 15000 }, 3);
+  G.buzz(q, 'A', T); G.decline(q, T + 1);
+  G.skip(q, T + 2);
+  assert.equal(q.teams[0].coolUntil, 0);
+  G.undo(q);
+  assert.equal(q.teams[0].coolUntil, T + 1 + 15000);
+});
+
 test('ตอบถูก: ได้คะแนน, ป้ายผลตัดสิน 2.4 วินาที แล้วขึ้นรูปถัดไป, ครบทุกรูป = จบเกม', () => {
   const r = started({}, 2);
   G.buzz(r, 'B', T);
