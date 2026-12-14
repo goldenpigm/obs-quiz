@@ -37,6 +37,7 @@ export interface Room {
 }
 
 export const COUNTDOWN_START_MS = 3000;
+export const COUNTDOWN_NEXT_MS = 3000;
 export const ANSWER_MS = 5000;
 export const FLASH_MS = 2400;
 export const POINTS_BLIND = 2;
@@ -181,11 +182,12 @@ function next(r: Room, now: number) {
   r.idx++; r.flash = null;
   clearCooldowns(r);
   if (r.idx >= r.order.length) { r.phase = 'end'; r.active = null; return; }
-  showQuestion(r);
+  r.active = null; r.activeDev = ''; r.undone = false; r.modeShown = false;
+  r.phase = 'countdown'; r.phaseEnd = now + COUNTDOWN_NEXT_MS;
 }
 export const qOf = (r: Room): PoolItem | undefined => r.pool[r.order[r.idx]];
 export const pointsFor = (r: Room) => (qOf(r)?.mode && !r.modeShown ? POINTS_BLIND : POINTS_NORMAL);
-export const canUndo = (r: Room) => !!r.last && !['answering', 'expired', 'countdown', 'idle'].includes(r.phase);
+export const canUndo = (r: Room) => !!r.last && !['answering', 'expired', 'idle'].includes(r.phase);
 export const undoText = (r: Room) => (!r.last ? '' : r.last.kind === 'accept' ? `ตอบถูกของ ${r.last.who}` : r.last.kind === 'decline' ? `ตอบผิดของ ${r.last.who}` : 'ข้ามรูป');
 function snapshot(r: Room, kind: Snapshot['kind']) {
   r.last = { kind, idx: r.idx, active: r.active, who: r.active !== null ? r.teams[r.active].name : '', scores: r.teams.map((t) => t.score), cools: r.teams.map((t) => [t.coolUntil, t.lockTotal]), modeShown: r.modeShown, activeDev: r.activeDev };
@@ -258,7 +260,7 @@ export function removeTeam(r: Room, i: number): boolean {
 export function tick(r: Room, now: number): boolean {
   let changed = false;
   for (let guard = 0; guard < 4; guard++) {
-    if (r.phase === 'countdown' && now >= r.phaseEnd) { r.idx = 0; showQuestion(r); changed = true; }
+    if (r.phase === 'countdown' && now >= r.phaseEnd) { showQuestion(r); changed = true; }
     else if (r.phase === 'answering' && now >= r.deadline) { r.phase = 'expired'; changed = true; }
     else if (r.phase === 'flash' && now >= r.phaseEnd) { next(r, now); changed = true; }
     else break;

@@ -56,6 +56,10 @@ html, body { margin: 0; height: 100%; overflow: hidden; color: #fff; background:
 .count321 .n { font-size: 38vh; line-height: 1; font-weight: 900; background: linear-gradient(180deg, #fff 30%, var(--yellow)); -webkit-background-clip: text; background-clip: text; color: transparent;
                filter: drop-shadow(0 10px 50px rgba(142, 92, 255, .8)); animation: tick 1s cubic-bezier(.2, 1.2, .4, 1) both; }
 .count321 .ring { position: absolute; width: 52vh; height: 52vh; border-radius: 50%; border: 1.2vh solid rgba(142, 92, 255, .6); animation: pulse 1s ease-out both; }
+.count321.between { background: radial-gradient(900px 700px at 50% 45%, #0e4a55, #04141a); }
+.count321.between .cap { color: #8fe3ee; }
+.count321.between .n { filter: drop-shadow(0 10px 50px rgba(40, 200, 220, .8)); }
+.count321.between .ring { border-color: rgba(40, 200, 220, .6); }
 @keyframes tick { from { opacity: 0; transform: scale(2.2); } 25% { opacity: 1; } to { transform: scale(.95); } }
 @keyframes pulse { from { opacity: 1; transform: scale(.5); } to { opacity: 0; transform: scale(1.4); } }
 

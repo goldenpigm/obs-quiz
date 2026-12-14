@@ -94,7 +94,7 @@ function computeView({ S, name, closed, roomFull, up, now, joinedAt, wasRemoved 
   const activeName = S.active ? S.active.name : other;
   const locked = me.coolUntil > now;
   switch (S.phase) {
-    case 'countdown': return { k: 'wait', ico: '🎬', ttl: 'เตรียมตัว…', sub: 'เกมกำลังจะเริ่ม' };
+    case 'countdown': return { k: 'wait', ico: '🎬', ttl: 'เตรียมตัว…', sub: S.idx > 0 ? 'กำลังขึ้นรูปถัดไป' : 'เกมกำลังจะเริ่ม' };
     case 'open':
       if (locked) return { k: 'locked', ico: '🔒', ttl: 'ตอบผิด ถูกล็อก', sub: 'รอเวลาล็อกหมดก่อนนะ', lock: me.coolUntil };
       if (S.adminUp === false) return { k: 'wait', ico: '⏸', ttl: 'รอผู้จัดเกมกลับมา', sub: 'ผู้จัดเกมหลุดการเชื่อมต่อ เกมหยุดรอ' };

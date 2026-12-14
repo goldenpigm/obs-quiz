@@ -29,15 +29,15 @@ interface Toast {
   show: boolean;
 }
 
-function Countdown({ countAt }: { countAt: number }) {
+function Countdown({ countAt, between }: { countAt: number; between: boolean }) {
   const now = useNow(80);
   const n = Math.min(3, Math.max(1, Math.ceil((countAt - now) / 1000)));
   useEffect(() => { play('count'); }, [n]);
   return (
-    <div class="count321 show">
+    <div class={cls('count321 show', between && 'between')}>
       <div class="ring" key={'ring' + n}></div>
       <div>
-        <div class="cap">เตรียมตัว</div>
+        <div class="cap">{between ? '➡ รูปถัดไปใน…' : 'เตรียมตัว'}</div>
         <div class="n" key={'n' + n}>{n}</div>
       </div>
     </div>
@@ -178,10 +178,9 @@ export function Game() {
   let pillClass = '';
   let pillText = '';
   if (phase === 'open' && S && S.adminUp === false) { pillClass = 'exp'; pillText = '⏸ รอผู้จัดเกมกลับมา'; }
-  else if (phase === 'open') { pillClass = 'open'; pillText = '🔔 กดตอบได้เลย!'; }
   else if (phase === 'answering') { pillClass = 'ans'; pillText = `${who} ได้สิทธิ์ตอบ`; }
   else if (phase === 'expired') { pillClass = 'exp'; pillText = undone ? `↩ ย้อนการตัดสิน — รอผู้ตัดสิน (${who})` : `⏰ หมดเวลา — รอผู้ตัดสิน (${who})`; }
-  const pillShown = phase === 'open' || phase === 'answering' || phase === 'expired';
+  const pillShown = pillText !== '';
 
   return (
     <>
@@ -206,7 +205,7 @@ export function Game() {
         {S && <TeamsPanel stage={stage} teams={S.teams} phase={phase} active={active} deadline={S.deadline} lockMs={S.lockMs} />}
       </div>
 
-      {phase === 'countdown' && S && <Countdown countAt={S.countAt} />}
+      {phase === 'countdown' && S && <Countdown countAt={S.countAt} between={S.idx > 0} />}
 
       {phase === 'flash' && S?.flash && (
         <div class="flash show">

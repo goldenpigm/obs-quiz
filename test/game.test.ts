@@ -156,14 +156,15 @@ test('เปลี่ยนข้อ: ล้างล็อกของทุก
   assert.deepEqual([r.teams[0].coolUntil > 0, r.teams[1].coolUntil > 0], [true, true]);
   assert.ok(G.skip(r, T + 4));
   assert.deepEqual(r.teams.map((t) => [t.coolUntil, t.lockTotal]), [[0, 0], [0, 0], [0, 0]]);
-  assert.equal(G.buzz(r, 'A', T + 5), 'ok');
-  G.accept(r, T + 6);
-  G.tick(r, T + 6 + G.FLASH_MS);
-  G.buzz(r, 'C', T + 7000); G.decline(r, T + 7001);
+  G.tick(r, T + 4 + G.COUNTDOWN_NEXT_MS);
+  assert.equal(G.buzz(r, 'A', T + 3005), 'ok');
+  G.accept(r, T + 3006);
+  G.tick(r, T + 3006 + G.FLASH_MS); G.tick(r, T + 3006 + G.FLASH_MS + G.COUNTDOWN_NEXT_MS);
+  G.buzz(r, 'C', T + 9000); G.decline(r, T + 9001);
   assert.equal(r.teams[2].coolUntil > 0, true);
-  G.skip(r, T + 7002);
+  G.skip(r, T + 9002);
   assert.deepEqual(r.teams.map((t) => t.coolUntil), [0, 0, 0]);
-  const v = G.view(r, 'player', { live: new Set(), now: T + 7003, previewUp: false, adminUp: true, audio: false, prep: undefined }) as { teams: { coolIn: number }[] };
+  const v = G.view(r, 'player', { live: new Set(), now: T + 9003, previewUp: false, adminUp: true, audio: false, prep: undefined }) as { teams: { coolIn: number }[] };
   assert.deepEqual(v.teams.map((t) => t.coolIn), [0, 0, 0]);
 });
 
@@ -171,8 +172,9 @@ test('เปลี่ยนข้อ: ล้างล็อกตอนขึ้
   const r = started({ lockMs: 15000 }, 2);
   G.buzz(r, 'A', T); G.decline(r, T + 1);
   G.skip(r, T + 2);
-  G.buzz(r, 'B', T + 3); G.decline(r, T + 4);
-  G.skip(r, T + 5);
+  G.tick(r, T + 2 + G.COUNTDOWN_NEXT_MS);
+  G.buzz(r, 'B', T + 3003); G.decline(r, T + 3004);
+  G.skip(r, T + 3005);
   assert.equal(r.phase, 'end');
   assert.deepEqual(r.teams.map((t) => t.coolUntil), [0, 0, 0]);
   const q = started({ lockMs: 15000 }, 3);
@@ -189,21 +191,44 @@ test('ตอบถูก: ได้คะแนน, ป้ายผลตัด�
   assert.ok(G.accept(r, T + 100));
   assert.deepEqual([r.phase, r.flash], ['flash', { who: 'B', answer: 'ans0', pts: 2 }]);
   assert.equal(G.nextWake(r), T + 100 + G.FLASH_MS);
-  G.tick(r, T + 100 + G.FLASH_MS);
+  G.tick(r, T + 100 + G.FLASH_MS); G.tick(r, T + 100 + G.FLASH_MS + G.COUNTDOWN_NEXT_MS);
   assert.deepEqual([r.phase, r.idx, r.active, r.teams[1].score], ['open', 1, null, 2]);
   G.buzz(r, 'C', T + 5000); G.accept(r, T + 5100);
-  G.tick(r, T + 5100 + G.FLASH_MS);
+  G.tick(r, T + 5100 + G.FLASH_MS); G.tick(r, T + 5100 + G.FLASH_MS + G.COUNTDOWN_NEXT_MS);
   assert.equal(r.phase, 'end');
   assert.equal(G.nextWake(r), null);
   assert.equal(G.accept(r, 0), false);
+});
+
+test('นับ 3 วินาทีก่อนขึ้นรูปถัดไปทุกข้อ ทั้งตอบถูกและข้าม; ข้อสุดท้ายไม่นับ; กดตอบระหว่างนับไม่ได้', () => {
+  const r = started({}, 3);
+  G.buzz(r, 'A', T); G.accept(r, T + 1);
+  G.tick(r, T + 1 + G.FLASH_MS);
+  assert.deepEqual([r.phase, r.idx, r.phaseEnd], ['countdown', 1, T + 1 + G.FLASH_MS + G.COUNTDOWN_NEXT_MS]);
+  assert.equal(G.nextWake(r), r.phaseEnd);
+  assert.equal(G.buzz(r, 'B', T + 3000), 'late');
+  assert.equal(G.skip(r, T + 3000), false);
+  assert.equal(G.tick(r, r.phaseEnd - 1), false);
+  assert.equal(G.tick(r, r.phaseEnd), true);
+  assert.deepEqual([r.phase, r.idx], ['open', 1]);
+  const view = (now: number) => G.view(r, 'preview', { live: none, now, previewUp: true, adminUp: true, audio: true, prep: undefined }) as { phase: string; countIn: number; imgId: string };
+  assert.ok(G.skip(r, T + 9000));
+  assert.deepEqual([r.phase, r.idx, view(T + 9000).countIn], ['countdown', 2, G.COUNTDOWN_NEXT_MS]);
+  assert.equal(view(T + 9000).imgId, r.pool[r.order[2]].id);
+  G.tick(r, T + 9000 + G.COUNTDOWN_NEXT_MS);
+  assert.deepEqual([r.phase, r.idx], ['open', 2]);
+  assert.ok(G.skip(r, T + 20000));
+  assert.equal(r.phase, 'end');
 });
 
 test('ข้าม: ไปรูปถัดไปทั้งที่ยังไม่มีใครกด / มีทีมกำลังตอบ; ไม่มีคะแนน', () => {
   const r = started();
   assert.ok(G.skip(r, T));
   assert.equal(r.idx, 1);
-  G.buzz(r, 'A', T + 10);
-  assert.ok(G.skip(r, T + 20));
+  G.tick(r, T + G.COUNTDOWN_NEXT_MS);
+  G.buzz(r, 'A', T + 3010);
+  assert.ok(G.skip(r, T + 3020));
+  G.tick(r, T + 3020 + G.COUNTDOWN_NEXT_MS);
   assert.deepEqual([r.idx, r.phase, r.active], [2, 'open', null]);
   assert.deepEqual(r.teams.map((t) => t.score), [0, 0, 0]);
 });
@@ -212,7 +237,7 @@ test('ย้อนการตัดสิน: ถูก/ผิด/ข้าม 
   const r = started();
   G.buzz(r, 'A', T); G.accept(r, T + 1);
   assert.ok(G.canUndo(r));
-  G.tick(r, T + 1 + G.FLASH_MS);
+  G.tick(r, T + 1 + G.FLASH_MS); G.tick(r, T + 1 + G.FLASH_MS + G.COUNTDOWN_NEXT_MS);
   assert.equal(r.idx, 1);
   assert.ok(G.undo(r));
   assert.deepEqual([r.idx, r.phase, r.active, r.undone, r.teams[0].score], [0, 'expired', 0, true, 0]);
@@ -236,7 +261,7 @@ test('ย้อนการตัดสิน: ถูก/ผิด/ข้าม 
 
 test('จบเกมแล้วย้อนได้ (ย้อนการตัดสินข้อสุดท้าย)', () => {
   const r = started({}, 1);
-  G.buzz(r, 'A', T); G.accept(r, T + 1); G.tick(r, T + 1 + G.FLASH_MS);
+  G.buzz(r, 'A', T); G.accept(r, T + 1); G.tick(r, T + 1 + G.FLASH_MS); G.tick(r, T + 1 + G.FLASH_MS + G.COUNTDOWN_NEXT_MS);
   assert.equal(r.phase, 'end');
   assert.ok(G.undo(r));
   assert.deepEqual([r.phase, r.idx, r.teams[0].score], ['expired', 0, 0]);
@@ -303,7 +328,7 @@ test('เข้าช้า: Admin ปิดรับ / เกมจบแล้
   assert.equal(r.teams.length, 4);
   G.command(r, { cmd: 'setLate', on: true }, 0);
   const e = started({}, 1);
-  G.buzz(e, 'A', T); G.accept(e, T + 1); G.tick(e, T + 1 + G.FLASH_MS);
+  G.buzz(e, 'A', T); G.accept(e, T + 1); G.tick(e, T + 1 + G.FLASH_MS); G.tick(e, T + 1 + G.FLASH_MS + G.COUNTDOWN_NEXT_MS);
   assert.equal(G.join(e, { fresh: true, nick: 'Z', dev: 'z' }, none), null);
 });
 
@@ -345,7 +370,8 @@ test('หมวด: Preview ไม่ได้รับหมวดจริง�
   assert.equal(G.command(r, { cmd: 'revealMode' }, T), false);
   G.skip(r, T);
   assert.deepEqual([pv().mode, pv().modeHidden], ['', true]);
-  G.buzz(r, 'A', T); G.accept(r, T + 1);
+  G.tick(r, T + G.COUNTDOWN_NEXT_MS);
+  G.buzz(r, 'A', T + 3001); G.accept(r, T + 3002);
   assert.deepEqual([r.phase, pv().mode, pv().modeHidden], ['flash', 'B', false]);
 });
 
@@ -377,11 +403,11 @@ test('คะแนน: ตอบถูกก่อนโชว์หมวด = 
   const r = started();
   G.buzz(r, 'A', T); G.accept(r, T + 1);
   assert.deepEqual([r.teams[0].score, r.flash?.pts], [2, 2]);
-  G.tick(r, T + 1 + G.FLASH_MS);
+  G.tick(r, T + 1 + G.FLASH_MS); G.tick(r, T + 1 + G.FLASH_MS + G.COUNTDOWN_NEXT_MS);
   G.command(r, { cmd: 'revealMode' }, T + 5000);
   G.buzz(r, 'B', T + 5001); G.accept(r, T + 5002);
   assert.deepEqual([r.teams[1].score, r.flash?.pts], [1, 1]);
-  G.tick(r, T + 5002 + G.FLASH_MS);
+  G.tick(r, T + 5002 + G.FLASH_MS); G.tick(r, T + 5002 + G.FLASH_MS + G.COUNTDOWN_NEXT_MS);
   G.buzz(r, 'C', T + 9000);
   G.command(r, { cmd: 'revealMode' }, T + 9001);
   G.accept(r, T + 9002);
@@ -409,14 +435,14 @@ test('คะแนน: ย้อนการตัดสินคืนคะแ
   assert.deepEqual([r.teams[0].score, r.modeShown, r.phase], [0, false, 'expired']);
   G.accept(r, T + 2);
   assert.equal(r.teams[0].score, 2);
-  G.tick(r, T + 2 + G.FLASH_MS);
+  G.tick(r, T + 2 + G.FLASH_MS); G.tick(r, T + 2 + G.FLASH_MS + G.COUNTDOWN_NEXT_MS);
   G.command(r, { cmd: 'revealMode' }, T + 5000);
   G.buzz(r, 'B', T + 5001); G.accept(r, T + 5002);
   assert.ok(G.undo(r));
   assert.deepEqual([r.teams[1].score, r.modeShown], [0, true]);
   G.accept(r, T + 5003);
   assert.equal(r.teams[1].score, 1);
-  G.tick(r, T + 5003 + G.FLASH_MS);
+  G.tick(r, T + 5003 + G.FLASH_MS); G.tick(r, T + 5003 + G.FLASH_MS + G.COUNTDOWN_NEXT_MS);
   assert.ok(G.skip(r, T + 9000));
   assert.ok(G.undo(r));
   assert.equal(r.modeShown, false);
@@ -439,7 +465,9 @@ test('ย้อนข้าม: ข้อที่ข้ามไปแล้ว
   assert.equal(r.modeShown, false);
   G.undo(r);
   assert.equal(r.modeShown, true);
+  G.tick(r, T + 1 + G.COUNTDOWN_NEXT_MS);
   G.skip(r, T + 2);
+  G.tick(r, T + 2 + G.COUNTDOWN_NEXT_MS);
   G.skip(r, T + 3);
   G.undo(r);
   assert.equal(r.modeShown, false);
@@ -505,7 +533,7 @@ test('ทีมเดียวกัน: ย้อนการตัดสิน
   G.undo(r);
   assert.deepEqual([r.active, r.activeDev, G.isPresser(r, 'd1'), G.isPresser(r, 'd2')], [0, 'd1', true, false]);
   G.accept(r, T + 2);
-  G.tick(r, T + 2 + G.FLASH_MS);
+  G.tick(r, T + 2 + G.FLASH_MS); G.tick(r, T + 2 + G.FLASH_MS + G.COUNTDOWN_NEXT_MS);
   assert.deepEqual([r.active, r.activeDev, G.isPresser(r, 'd1')], [null, '', false]);
   G.buzz(r, 'A', T + 9000, 'd2');
   assert.deepEqual([G.isPresser(r, 'd2'), G.isPresser(r, 'd1')], [true, false]);
@@ -589,7 +617,7 @@ test('คะแนนที่ Admin เห็น: ช่วงป้ายผ�
   G.accept(r, T + 1);
   assert.equal(r.phase, 'flash');
   assert.equal(pts(), 2);
-  G.tick(r, T + 1 + G.FLASH_MS);
+  G.tick(r, T + 1 + G.FLASH_MS); G.tick(r, T + 1 + G.FLASH_MS + G.COUNTDOWN_NEXT_MS);
   assert.equal(pts(), 2);
   G.revealMode(r);
   assert.equal(pts(), 1);

@@ -65,6 +65,7 @@ export function GamePanel({ S, cfg, previewOk, moreOpen, onMoreToggle, cmd, onCo
       <QuestionImage key={S.img ?? ''} base={S.img} previewOk={previewOk} onReloadPreview={() => cmd('reloadImg')} />
       <div class="side">
         <div class="panel answer">
+          <div class="qcount" title="รูปที่กำลังเล่น / จำนวนรูปทั้งหมด">รูป {Math.min(S.idx + 1, S.total)}/{S.total}</div>
           <div class="chip">Answer</div>
           {S.answer ? <div class="txt">{S.answer}</div> : <div class="txt empty">—</div>}
         </div>

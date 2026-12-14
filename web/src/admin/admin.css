@@ -32,6 +32,7 @@ body.mobile .revealmode { font-size: .8em; min-height: 40px; padding: .5em .9em;
 .side { grid-column: 2; grid-row: 1 / span 2; display: flex; flex-direction: column; gap: 1.8vh; min-width: 0; }
 
 .panel { background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .14); border-radius: 22px; padding: 2vh 1.2vw; display: grid; gap: 1.4vh; }
+.qcount { justify-self: center; font-weight: 900; font-size: clamp(1rem, 2.4vh, 1.6rem); color: #b9b3e6; font-variant-numeric: tabular-nums; }
 .chip { justify-self: center; background: var(--yellow); color: var(--ink); font-weight: 900; border-radius: 14px; padding: .35em 1.4em; font-size: clamp(1.2rem, 3vh, 2rem); box-shadow: 0 4px 0 rgba(0, 0, 0, .3); text-align: center; }
 
 .answer { background: repeating-linear-gradient(135deg, rgba(255, 233, 143, .13) 0 6px, rgba(255, 233, 143, .04) 6px 12px); border-color: rgba(255, 233, 143, .5); text-align: center; flex: 0 0 auto; }
