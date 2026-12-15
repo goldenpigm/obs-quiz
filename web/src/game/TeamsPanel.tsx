@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { RefObject } from 'preact';
 import { cls, cssVars } from '../lib/dom.ts';
 import { useNow } from '../lib/hooks.ts';
+import { ranking } from '../lib/rank.ts';
 import type { Phase, TeamState } from '../lib/types.ts';
 import { play } from './sound.ts';
 
@@ -20,8 +21,29 @@ function planColumns(n: number, H: number) {
   return { cols: maxCols, rows: Math.ceil(n / maxCols) };
 }
 
+const CROWN_PATH = 'M3 18 L2 7 L7.5 11.5 L12 4 L16.5 11.5 L22 7 L21 18 Z M3 20 H21 V22 H3 Z';
+const CROWN_LABEL: Record<number, string> = { 1: 'มงกุฎทอง', 2: 'มงกุฎเงิน', 3: 'มงกุฎทองแดง' };
+
+function Crown({ rank }: { rank: number }) {
+  return (
+    <svg class={`crown r${rank}`} viewBox="0 0 24 24" role="img" aria-label={CROWN_LABEL[rank]}>
+      <path d={CROWN_PATH} />
+    </svg>
+  );
+}
+
+function crownRanks(teams: TeamState[]) {
+  const ranks = new Map<string, number>();
+  if (!teams.some((t) => (t.score || 0) > 0)) return ranks;
+  ranking(teams).forEach((r) => {
+    if (r.rank <= 3 && r.score > 0) ranks.set(r.name, r.rank);
+  });
+  return ranks;
+}
+
 interface TeamRowProps {
   team: TeamState;
+  rank: number;
   active: boolean;
   phase: Phase;
   deadline: number;
@@ -29,14 +51,14 @@ interface TeamRowProps {
   now: number;
 }
 
-function TeamRow({ team, active, phase, deadline, lockMs, now }: TeamRowProps) {
+function TeamRow({ team, rank, active, phase, deadline, lockMs, now }: TeamRowProps) {
   const left = team.coolUntil - now;
   const cooling = left > 0;
   const style = cooling ? cssVars({ '--p': Math.min(1, left / (team.lockTotal || lockMs)) }) : undefined;
   return (
     <div class={cls('team', active && 'active', active && phase === 'expired' && 'exp', cooling && 'cool', !team.online && 'off')} style={style}>
       <span class="cd"><b>{cooling ? Math.ceil(left / 1000) : ''}</b></span>
-      <span class="nm">{team.name}</span>
+      <span class="nm">{rank > 0 && <Crown rank={rank} />}{team.name}</span>
       <span class="num">{active ? (phase === 'answering' ? Math.max(0, Math.ceil((deadline - now) / 1000)) : '0') : ''}</span>
     </div>
   );
@@ -57,6 +79,7 @@ export function TeamsPanel({ stage, teams, phase, active, deadline, lockMs }: Te
   const [plan, setPlan] = useState({ cols: 1, rows: teams.length, rfs: 0 });
   const [resized, setResized] = useState(0);
   const namesSig = teams.map((t) => t.name).join('\n');
+  const crowns = crownRanks(teams);
 
   useLayoutEffect(() => {
     const el = wrap.current;
@@ -87,7 +110,7 @@ export function TeamsPanel({ stage, teams, phase, active, deadline, lockMs }: Te
         return (
           <div class="tcol" key={c}>
             {part.map((t, i) => (
-              <TeamRow key={t.name} team={t} active={active === c * plan.rows + i} phase={phase} deadline={deadline} lockMs={lockMs} now={now} />
+              <TeamRow key={t.name} team={t} rank={crowns.get(t.name) ?? 0} active={active === c * plan.rows + i} phase={phase} deadline={deadline} lockMs={lockMs} now={now} />
             ))}
             {Array.from({ length: plan.rows - part.length }, (_, k) => <div class="tspacer" key={'spacer' + k} />)}
           </div>

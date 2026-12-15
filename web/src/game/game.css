@@ -37,6 +37,10 @@ html, body { margin: 0; height: 100%; overflow: hidden; color: #fff; background:
         background: var(--yellow); color: var(--ink); border-radius: 16px; font-weight: 900; font-size: var(--rfs, 2.8vh); overflow: hidden;
         box-shadow: 0 5px 0 rgba(0, 0, 0, .28); transition: flex .35s, background .25s; user-select: none; }
 .team .nm { position: relative; z-index: 2; line-height: 1.1; max-width: 100%; padding: 0 .3em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.team .crown { width: 1.15em; height: 1.15em; margin-right: .3em; vertical-align: -.2em; stroke-width: 1.4; stroke-linejoin: round; filter: drop-shadow(0 1px 0 rgba(0, 0, 0, .25)); }
+.team .crown.r1 { fill: #ffd23d; stroke: #8a5a00; }
+.team .crown.r2 { fill: #dfe5f2; stroke: #5d6987; }
+.team .crown.r3 { fill: #d98a4a; stroke: #6e3a10; }
 .team .num { display: none; position: relative; z-index: 2; font-size: 2.4em; line-height: 1; font-variant-numeric: tabular-nums; }
 .team.active { flex: 3.2 1 0; max-height: 26vh; background: var(--orange); color: #2a1700; animation: glow 1s ease-in-out infinite alternate; }
 .team.active .num { display: block; }
@@ -86,7 +90,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; color: #fff; background:
 .grp.r1 .medal { background: radial-gradient(circle at 35% 30%, #fff3b0, #ffd23d 45%, #d99a00); }
 .grp.r2 .medal { background: radial-gradient(circle at 35% 30%, #ffffff, #d5dcec 45%, #8c98b8); }
 .grp.r3 .medal { background: radial-gradient(circle at 35% 30%, #ffd9b8, #d98a4a 45%, #9a5420); }
-.grp .nms { display: flex; flex-wrap: wrap; justify-content: center; column-gap: .7em; font-size: 4.4vh; font-weight: 900; color: var(--yellow); line-height: 1.2; }
+.grp .nms { display: flex; flex-direction: column; align-items: center; font-size: 4.4vh; font-weight: 900; color: var(--yellow); line-height: 1.2; }
 .grp .nms span { white-space: nowrap; }
 .grp .sc { font-size: 3.2vh; font-weight: 800; white-space: nowrap; }
 .grp .sc b { font-size: 1.5em; }
