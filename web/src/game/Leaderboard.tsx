@@ -6,6 +6,7 @@ import { play } from './sound.ts';
 const REST_PER_COL = 10;
 const CONFETTI_COLORS = ['#ffe98f', '#8e5cff', '#ff5d6c', '#5de0b0', '#6fb7ff', '#fff'];
 const CONFETTI_COUNT = 90;
+const NAMES_PER_COLUMN = 6;
 
 interface RestLayout {
   k: number;
@@ -85,7 +86,7 @@ function fitGroups(root: HTMLElement) {
     const medal = g.querySelector<HTMLElement>('.medal')!;
     const colH = parseFloat(getComputedStyle(g).getPropertyValue('--h')) / 100 * innerHeight;
     const room = podium.clientHeight - colH - innerHeight * 0.01;
-    const over = () => who.scrollHeight > room || (Array.from(nms.children) as HTMLElement[]).some((c) => c.scrollWidth > nms.clientWidth + 1);
+    const over = () => who.scrollHeight > room || nms.scrollWidth > nms.clientWidth + 1 || (Array.from(nms.children) as HTMLElement[]).some((c) => c.scrollWidth > nms.clientWidth + 1);
     let px = parseFloat(getComputedStyle(nms).fontSize);
     for (let t = 0; t < 40 && px > 13 && over(); t++) {
       px *= 0.93;
@@ -184,7 +185,7 @@ export function Leaderboard({ teams, unit, noun, questions }: LeaderboardProps) 
               <div key={rk} class={`grp r${rk}`} style={cssVars(groups.length === 1 ? { '--d': d + 's', '--mw': '50vw' } : { '--d': d + 's' })}>
                 <div class="who">
                   <div class="medal">★</div>
-                  <div class="nms">{g.map((r) => <span key={r.name}>{r.name}</span>)}</div>
+                  <div class={cls('nms', g.length > NAMES_PER_COLUMN && 'multi')} style={g.length > NAMES_PER_COLUMN ? cssVars({ '--nr': NAMES_PER_COLUMN }) : undefined}>{g.map((r) => <span key={r.name}>{r.name}</span>)}</div>
                   <div class="sc"><b>{g[0].score}</b> คะแนน</div>
                 </div>
                 <div class="col">{rk}</div>

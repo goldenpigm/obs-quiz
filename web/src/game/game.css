@@ -90,7 +90,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; color: #fff; background:
 .grp.r1 .medal { background: radial-gradient(circle at 35% 30%, #fff3b0, #ffd23d 45%, #d99a00); }
 .grp.r2 .medal { background: radial-gradient(circle at 35% 30%, #ffffff, #d5dcec 45%, #8c98b8); }
 .grp.r3 .medal { background: radial-gradient(circle at 35% 30%, #ffd9b8, #d98a4a 45%, #9a5420); }
-.grp .nms { display: flex; flex-direction: column; align-items: center; font-size: 4.4vh; font-weight: 900; color: var(--yellow); line-height: 1.2; }
+.grp .nms.multi { grid-auto-flow: column; grid-template-rows: repeat(var(--nr), auto); column-gap: .9em; }
+.grp .nms { display: grid; justify-content: center; justify-items: center; font-size: 4.4vh; font-weight: 900; color: var(--yellow); line-height: 1.2; }
 .grp .nms span { white-space: nowrap; }
 .grp .sc { font-size: 3.2vh; font-weight: 800; white-space: nowrap; }
 .grp .sc b { font-size: 1.5em; }
